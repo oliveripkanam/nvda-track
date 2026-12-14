@@ -1,0 +1,44 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nvtrack"
+version = "0.1.0"
+description = "Point-in-time data, validation and signals for tracking NVDA. Decision support, not financial advice."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "pandas>=3.0,<4",
+    "numpy>=2.2",
+    "pyarrow>=20",
+    "requests>=2.32",
+    "exchange-calendars>=4.10",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=9",
+    "responses>=0.25",
+    "ruff>=0.15",
+]
+
+[tool.setuptools.packages.find]
+where = ["research"]
+include = ["nvtrack*"]
+
+[tool.pytest.ini_options]
+testpaths = ["research/tests"]
+pythonpath = ["research"]
+addopts = "-ra --strict-markers -m 'not live'"
+markers = [
+    "live: calls real external data sources (opt-in: pytest -m live)",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["research"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "DTZ"]

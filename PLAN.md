@@ -1,0 +1,421 @@
+# nvda-track: plan (v1.1, 2026-12-14)
+
+> A decision-support tool for one person's NVDA position. **Not financial advice.**
+> Nothing in this plan is frozen until `docs/PREREGISTRATION.md` is committed (see §7.6).
+
+**Verification tags.** **[live]**: endpoint called or file downloaded and checked on 2026-12-14. **[docs]**: the vendor's official documentation, or the paper itself via its abstract or record. **[3rd-party]**: secondary source only; re-check at build time.
+
+---
+
+## 1. What we're building, and what "works" means
+
+- A **private, single-user website** that tracks NVDA every trading day.
+  - When you hold no NVDA: **Buy / Wait**.
+  - When you hold lots you've entered: **Hold / Trim / Exit** for each lot. This takes into account your entry price, fees, FX and tax.
+- **Horizon: weeks to months.** Recommendations are re-evaluated **weekly**. **Event alerts** (SEC filings, large gaps, data or pipeline problems) go out the **same day**.
+- Every recommendation shows its probability, its uncertainty and its top drivers.
+- **"Works" is defined before we look at results (§7.6, §13).** The tool must show real **timing value**: out of sample, after costs, and under tests designed to catch overfitting. If it can't, the site says so. It then falls back to the best simple rule that does pass, or to risk monitoring only.
+
+## 2. Reality check: what the evidence says
+
+| Finding | Source | Consequence for us |
+|---|---|---|
+| Almost all published equity-return predictors failed out of sample | Goyal & Welch 2008 [docs] | Expect **weak direction forecasts**. Risk forecasting is the realistic win. |
+| Stop-losses on individual US stocks mostly underperform buy-and-hold, mainly because of costs; wide stops do less badly | Lo & Remorov 2017 [docs] | Trailing stops are a **baseline to beat**, not something we assume works |
+| Under a random walk, stop rules always reduce expected return; they can add value only when returns have momentum | Kaminski & Lo 2014 [docs] | Test for momentum before trusting any exit rule |
+| Time-series momentum exists in individual US stocks, 1927–2017 | Lim, Wang & Yao 2018 [docs] | Trend is the most credible *primary* signal |
+| Volatility-managed portfolios mostly fail when implemented in real time | Cederburg, O'Doherty, Wang & Yan 2020 [docs] | Vol-targeting is a baseline, not a given |
+| NT 10-Q (late filing): about −2.9% reaction, then negative drift | Bartov & Konchitchki 2017 [docs] | SEC event flags are a credible, free event signal |
+| The earnings-announcement return predicts drift, standing in for the earnings surprise | Brandt, Kishore, Santa-Clara & Venkatachalam 2008 [docs, via summary] | A free substitute for paid analyst-estimate data |
+| Only "opportunistic" insider trades predict returns; routine ones don't | Cohen, Malloy & Pomorski 2012 [docs] | Separate out 10b5-1-plan and routine sales |
+| Given how much the field has data-mined, new factors need t > 3 | Harvey, Liu & Zhu 2016 [docs] | A higher bar for adding features |
+| Combinatorial purged CV (CPCV) prevents false discoveries better than walk-forward | Arian, Norouzi Mobarekeh & Seco 2024 [docs] | CPCV is our main validation scheme |
+| Probability of backtest overfitting can be estimated with CSCV | Bailey, Borwein, López de Prado & Zhu 2017 [docs] | Report PBO for every strategy family |
+
+### 2.1 Statistical power (the uncomfortable maths)
+
+To detect a forecast/outcome correlation (information coefficient) ρ at 5% significance with 80% power, you need roughly N ≈ (2.8/ρ)² *independent* observations.
+
+| ρ | Independent observations needed |
+|---|---|
+| 0.05 (a typical "good" signal) | ~3,100 |
+| 0.10 | ~780 |
+| 0.20 | ~200 |
+
+- **NVDA alone** since 1999 gives about 110 non-overlapping quarters, so it can only confirm ρ ≳ 0.27. That is an implausibly large edge.
+- **49 industries × 100 years** (Ken French data) gives enough power for *generic price-based rules*.
+- **A 6-month live test** catches bugs and drift. It **cannot** prove skill.
+
+### 2.2 Consequence: source tiers
+
+**Every source is collected and shown on the dashboard as context. Only sources that pass validation may move a recommendation.**
+
+- **Tier A:** price- and regime-based rules, tested on 100 years of industries plus the stock universe.
+- **Tier B:** stock-level features (short interest, insider trades, filing events, earnings reaction, valuation, point-in-time fundamentals), tested on the point-in-time semiconductor universe.
+- **Tier C:** NVDA- or AI-specific and short-history data (hyperscaler capex, attention, news tone, options, futures positioning). These are **context only** until they pass Tier B-style tests.
+
+### 2.3 Designer knowledge (hindsight) leak
+
+The model designer (Claude) has knowledge of market history up to mid-2026. In this session we have also both looked at NVDA's Oct–Dec 2026 crash. That can bias which features get chosen. Mitigations:
+
+1. Features come from the literature and are pre-registered.
+2. Hindsight-motivated features (e.g. "AI capex", or event flags noticed because of this crash) must pass on **pre-2022 data and on other stocks**.
+3. The only fully clean test is the **live forward period from launch**.
+
+## 3. NVDA right now (checked 2026-12-14)
+
+- **Price:** peak close $239.24 on 2026-10-06; $123.62 on 2026-12-14, a **−48.3% drawdown**. Annualised realised volatility was **133%** over the last 20 days, against **39%** over the prior year. [live, Yahoo]
+- **SEC filings** [live, EDGAR]:
+  - 2026-11-12, 8-K Item 5.02: CEO resignation
+  - 2026-11-17, 8-K 2.02: earnings
+  - 2026-11-23, 8-K 5.02: CEO reinstated
+  - 2026-12-04, **NT 10-Q**: late filing
+  - 2026-12-09, 10-Q filed, plus another 8-K 5.02
+- **Short interest** (settlement 2026-11-30): 333.7M shares, +9.3% on the previous report. [live, FINRA]
+- **Lesson:** the biggest move came from **events** that no price or fundamentals model predicts. In that situation the system's job is to **detect the event within a day**, re-estimate risk, and alert you.
+
+## 4. Data sources (all $0)
+
+### 4.1 Prices
+
+| Source | Terms | Coverage | Point-in-time rule | Status | Tier |
+|---|---|---|---|---|---|
+| **Tiingo EOD** (primary) | Free key; 50 req/h, 1,000/day; personal/internal use only, no redistribution | Decades; delisted names if the ticker wasn't recycled | Split/dividend adjusted; returns-based features only | [live] ticker list includes XLNX→2022, MXIM→2021, CY→2020, MLNX→2020. Some delisted names only from 2016 (LLTC, BRCM). Recycled tickers (old ALTR = Altera) are unreliable [docs] | A |
+| **Alpaca Basic** (cross-check) | Free; SIP bars once older than 15 min; 200 calls/min | 2016→ | – | [docs]; signup eligibility [3rd-party] | A |
+| **Yahoo chart endpoint** (cross-check) | Unofficial. Its `close` is already split-adjusted; `adjclose` also adjusts for dividends [live] | Decades | – | [live] works today; can break or rate-limit | A |
+| ~~Stooq~~ | – | – | – | [live] now behind a JavaScript bot check: **unusable** | – |
+| Twelve Data Basic (optional) | 8 credits/min, 800/day; personal use only | – | – | [live] pricing page | – |
+
+### 4.2 Survivorship-free long history
+
+| Source | Coverage | Status | Tier |
+|---|---|---|---|
+| **Ken French 49 industry portfolios, daily** (includes "Chips"), value- and equal-weighted sections, plus factor files | 1926-07 → 2026-10; updated with ~1–2 month lag | [live] | A |
+
+### 4.3 Fundamentals, filings and ownership
+
+| Source | Coverage | Point-in-time rule | Status | Tier |
+|---|---|---|---|---|
+| **SEC XBRL companyfacts** (every value carries its accession number and `filed` date) | ~2009→ | Joined to the filing's acceptance time (rule below); if unknown, filing date 22:00 ET. Keep first-reported and restated values separately | [live] | B |
+| **SEC submissions API**: 8-K item codes (2.02 earnings, 5.02 officers, 4.02 non-reliance…), NT 10-Q/10-K | 2001→ | Usable from max(acceptance time, filing date 06:00 ET), because filings accepted after 5:30 pm ET aren't disseminated until the next business day [live, docs] | [live]. Item 5.02 also covers routine director and pay matters, so the officer-departure flag needs text classification | B |
+| **Hyperscaler capex** via SEC companyconcept (MSFT, GOOGL, AMZN, META…) | ~2009→ | Same filing rule; de-cumulate year-to-date cash-flow values; mind fiscal calendars | [live] (MSFT) | C (hindsight-motivated) |
+| **FINRA short interest**, twice-monthly files (exchange-listed, including NVDA) | 2018→ at the public file path [live]; FINRA mentions a 2014 archive, not found there | Usable at 23:59:59 ET on the 7th business day after settlement (§7.1). FINRA floors days-to-cover at 1.00, and the files may include later corrections (`revisionFlag`) | [live] | B |
+| FINRA Reg SHO daily short-sale volume | Years | Next day | [live]; noisy, because it includes market-maker shorting | C |
+| **SEC Form 3/4/5 insider data sets** (10b5-1 checkbox since April 2023) | 2006→ | Same filing rule | [docs]; the checkbox is the `aff10b5One` element in the Form 4 XML [live] | B |
+| SEC 13F data sets | 2013→ | ~45-day lag | [docs] | C |
+
+### 4.4 Macro, positioning, attention, news, options
+
+| Source | Coverage | Point-in-time rule | Status | Tier |
+|---|---|---|---|---|
+| **FRED** CSV (no key) / **ALFRED** vintages (free key): VIXCLS, VXNCLS (2001→), VXVCLS (2007→), BAA10Y (1986→), T10Y2Y, NFCI, DTWEXBGS, DTB3, DEXUSUK | Varies | Daily series: 09:00 ET on the next weekday. **Revised series (NFCI, DTWEXBGS) must use ALFRED vintages** | [live] | A/B |
+| ~~FRED BAMLH0A0HYM2~~ (high-yield spread) | Only 2023-12 onward now (licence-limited) | – | [live] **excluded**; use BAA10Y | – |
+| CFTC Traders in Financial Futures, Nasdaq-100 (Socrata API) | 2006→ | Tuesday data, released Friday | [live] | C |
+| Wikipedia pageviews API ("Nvidia" article) | 2015-07→ | Next day. Wikimedia requires a User-Agent with contact details [docs] | [live] | C |
+| GDELT news tone | 2015→ | ~15-minute latency | **DOC API throttled every call we made** [live]. Raw 15-minute files download fine [live], but the GKG is ~5.7 MB per file (~0.5 GB/day), too heavy for a daily job. BigQuery sandbox (1 TB/month free, no card) is untested [3rd-party] | C, optional |
+| Options (implied vol, skew) | Forward-only from launch | Daily snapshot | No free history. CBOE's free put/call CSV **ends Oct 2019** [live]. Yahoo's options endpoint needs a session crumb, which yfinance handles [live] | C (needs ≥ 2 years first) |
+| ~~Analyst estimates~~ | – | – | No free history: **excluded**; earnings-day reaction used instead | – |
+
+### 4.5 Licensing consequence
+
+The price feeds are licensed for personal/internal use. Therefore:
+
+- **the website stays single-user**;
+- **the public repo holds code only, never vendor data** (tests use synthetic data in the real formats);
+- raw research data lives on your PC (`data/`, gitignored);
+- the small production slice lives in the private Supabase database.
+
+## 5. Infrastructure (all $0)
+
+| Piece | Choice | Why / limits |
+|---|---|---|
+| Code, CI, daily jobs | **GitHub public repo + Actions** | Standard runners are free in public repos [docs]. Scheduled runs **can be delayed or dropped under load** and are **disabled after 60 days without repository activity** [live, docs]. Cron accepts an IANA `timezone:` field (added March 2026) [docs]. Actions are pinned to commit SHAs: checkout v7.0.1, setup-python v7.1.0 [live] |
+| Website hosting | **GitHub Pages** (decided) | Free for a public repo, no credit meter. 1 GB site limit, ~100 GB/month soft bandwidth [docs]. **Needs the repo to be public; on 2026-12-14 it was still private** [live] |
+| Hosting alternative (rejected) | Netlify Free | 300 credits/month, **15 credits per production deploy** [live]: at most ~20 deploys a month, then the site stops until the next cycle |
+| Auth + database | **Supabase Free** | 500 MB DB; 5 GB egress; **paused after a week of low activity**, which the daily job prevents [live]. Use the new `sb_publishable_…` / `sb_secret_…` keys; legacy anon/service_role keys are being retired [docs]. New tables are **not exposed to the API without explicit GRANTs** [docs] |
+| Alerts | **Telegram bot** (free Bot API) | Instant phone notifications |
+| Dead-man's switch | **healthchecks.io** Hobbyist ($0: 20 jobs, 100 log entries each [live]) | Alerts you when the daily job *didn't* run, which GitHub won't tell you. Telegram integration [3rd-party] |
+| Local research | Your PC: Python 3.13.3 and git present [live]; pandas 3.x (copy-on-write, new string dtype) [docs] | Node.js not installed (free; only needed for local site previews, since CI can build it) |
+
+**Free accounts to create:** Supabase, Tiingo, Alpaca (market data only), FRED API key, Telegram bot (via @BotFather), healthchecks.io. Optional: Google Cloud BigQuery sandbox (for news tone).
+
+## 6. Model design
+
+### 6.1 Timing, horizons, labels
+
+- **Data ingestion:** daily, after the US close.
+- **Decisions:** evaluated **weekly**, on the last session of the week, at 18:00 ET. Backtests execute them at the **next session's close**; a stress test adds one extra day of lag.
+- **Horizons:** 4, **13** (primary) and 26 weeks.
+- **Labels:**
+  - forward excess return over T-bills;
+  - **triple-barrier outcome** (volatility-scaled take-profit, stop-loss and time limit), which mirrors "should I sell?" directly;
+  - forward maximum drawdown > 20%;
+  - forward realised volatility.
+
+### 6.2 Features (pre-registered, literature-motivated)
+
+- **Trend / momentum:** 1-, 3-, 6- and 12-1-month returns; distance from the 50- and 200-day averages; proximity to the 52-week high; relative strength vs SMH and QQQ.
+- **Risk:** realised-vol forecast (HAR-RV / GARCH), downside vol, drawdown from peak, beta, idiosyncratic vol.
+- **Regime:** VIX and VXN level and term structure (VXV), BAA10Y, T10Y2Y, NFCI (vintages), dollar index (vintages).
+- **Events:** days since/until earnings; earnings-announcement return (EAR); 8-K 5.02 (officer departures, text-classified) / 4.02 / NT flags with decay.
+- **Positioning:** short interest level and change, and short interest ÷ average daily volume (computed directly, because FINRA's days-to-cover is floored at 1.00); opportunistic insider net selling; CFTC Nasdaq-100 positioning (Tier C).
+- **Fundamentals (point-in-time):** revenue growth, gross-margin change, inventory growth vs sales (the classic semis-cycle warning), days sales outstanding (DSO), accruals, price/sales.
+- **Tier C context:** hyperscaler capex growth, Wikipedia attention, GDELT tone, option-implied vol (once history exists).
+- **Canaries:** 3 pure-noise columns go into every run. If a model leans on them, it is overfitting.
+
+### 6.3 Models: a small, fixed menu (every config counts as a "trial")
+
+- **Baselines (no fitting):**
+  - buy-and-hold;
+  - 200-day / 10-month trend rule;
+  - 12-1 time-series momentum;
+  - trailing stops at 15%, 25% and 35%;
+  - volatility targeting;
+  - random-timing control with matched turnover.
+- **M1:** L2-regularised logistic/ridge regression. Features are standardised on expanding windows only.
+- **M2:** LightGBM, kept deliberately shallow: depth ≤ 3, ≤ 8 leaves, a large minimum leaf size, subsampling, and monotone constraints where theory dictates. At most 6 configs.
+- **M3:** HAR-RV / GARCH(1,1) volatility forecasts.
+- **Ensemble:** a plain average of M1 and M2. No stacking, which would be another overfitting surface.
+- **Meta-labelling variant:** the trend rule proposes; M1/M2 estimate whether that proposal will be right; act only above a threshold.
+
+### 6.4 Decision layer (position-aware)
+
+- **Target exposure.** The forecasts become a target exposure per lot: 100, 75, 50, 25 or 0%. Proposed mapping: today's forecast excess return per unit of variance, divided by its long-run (expanding-window) normal, clipped to [0, 1] and rounded to the nearest step. Fees, slippage, FX and tax then decide whether the change is worth making. In normal conditions this means holding 100%. The risk-aversion constant cancels out of the ratio, so it only enters the evaluation (§13).
+- **Tax.** In a tax-free account (e.g. an ISA) there is no tax term. In a taxable account, realising a large gain raises the bar for selling. The capital gains tax rate and allowance are configurable; the UK 2026/27 figures are 18%/24% with a £3,000 allowance [docs].
+- **Hysteresis.** The recommendation changes only if the target moves at least one step and stays there for 2 consecutive weekly decisions.
+- **Event alerts.** These go out immediately as "review" notices with context. They are separate from the weekly decision.
+- **Buy/Wait.** When you hold none, the same machinery produces Buy/Wait, including a staged-entry option.
+- **Your own rules.** Hard rules you set (a personal stop or target) are separate, clearly labelled alerts. The model never overrides them.
+
+## 7. Validation protocol (anti-bias, anti-overfitting)
+
+### 7.1 Leakage defences
+
+- **Timestamps.** Every value is stored with an `available_at` timestamp: filing date, publication date, release time or vintage.
+- **Concrete availability rules** (implemented in `nvtrack`):
+  - SEC filings: the later of the acceptance time (UTC in EDGAR's API) and 06:00 ET on the filing date. If the acceptance time is missing, or is a midnight-ET placeholder (old filings), use 22:00 ET on the filing date. XBRL facts take the time of the filing that reported them.
+  - FRED: 17:00 ET on the n-th US federal business day after the observation date. n = 1 for VIX, VXN and VXV; 2 for Treasury yields and BAA10Y; 6 for DEXUSUK (display only). Revised series (NFCI, the dollar index) are refused until ALFRED vintages are wired in.
+  - FINRA short interest: 23:59:59 ET on the later of the 7th NYSE session and the 7th federal business day after settlement. This matches FINRA's 2026 schedule and every date checked in the archived 2018–2020 schedules. When the NYSE closed unexpectedly (5 Dec 2018) it is one day late, never early. [live]
+  - Prices: 30 minutes after the session close (13:30 ET on half-days).
+  - Decisions are made at 18:00 ET and see only rows available by then.
+- **Truncation-invariance tests.** A feature at time *t*, computed on data up to *t*, must equal the same feature computed on the full dataset.
+- **Shuffled-label runs.** Skill must vanish. If it doesn't, something leaks.
+- **A deliberately leaky feature** sits in the test suite. The tests must catch it.
+- **Data handling.** Execution lag is enforced. Features are returns-based only, so split adjustment can't leak. Acquired or delisted names keep their final return.
+
+### 7.2 Universes
+
+- **U1: Ken French 49 industries,** daily since 1926. Survivorship-free; used to test generic price rules.
+- **U2: point-in-time US semiconductor universe,** built by a fixed rule.
+  - Members: SEC SIC 3674 plus semiconductor-equipment SIC codes (fixed in pre-registration).
+  - Ranking: market cap (XBRL shares outstanding × price) at each annual rebalance.
+  - It includes later-acquired or delisted names wherever price data exists.
+  - Coverage is reported per year. Only years with ≥ 95% coverage are used.
+- **U3: NVDA,** the application target. Results are reported, but **NVDA alone never decides whether a model is accepted**.
+
+### 7.3 Splits
+
+- **Development:** everything before 2022, using **CPCV** (e.g. 10 groups, 2 test groups: 45 splits, 9 backtest paths).
+  - Purging equals the label horizon.
+  - Embargo is 4 weeks.
+- **Time holdout:** 2022-01-01 to latest. Opened **once**, after the freeze.
+- **Cross-sectional holdout:** 30% of U2 tickers, chosen by a pre-registered random seed. Never touched during development.
+- **Live forward test** from launch: the only fully clean test.
+
+### 7.4 Statistics
+
+- **Forecast losses:** Diebold–Mariano tests with HAC errors, against the base rate and against a price-only model.
+- **Strategy sets:** Hansen **SPA** and **StepM** (Python `arch`), against the exposure-matched benchmark, buy-and-hold and the best baseline.
+- **Deflated Sharpe Ratio,** using the total trial count from the experiment registry.
+- **PBO via CSCV** (S = 16).
+- **Confidence intervals:** stationary block bootstrap that resamples **dates**, so cross-stock correlation is preserved.
+- **Feature families:** t > 3 to be added.
+- **Calibration:** reliability curves; Brier and log-loss skill.
+
+### 7.5 Robustness
+
+- Ablation per data family: a family must add skill on top of price-only, or it is dropped.
+- Parameter-neighbourhood stability: we want a plateau, not a spike.
+- Sub-period and regime breakdowns.
+- Stress tests: 2× and 5× costs; +1 day lag; leave-one-ticker-out; γ = 1 and γ = 5.
+- **Sell-signal quality.** After every Exit or Trim, measure avoided drawdown against missed upside. Compare with **random sells at the same frequency** using a permutation test.
+
+### 7.6 Pre-registration and pass/fail
+
+These are proposals, to be frozen in `docs/PREREGISTRATION.md` before any holdout is opened.
+
+- **Forecasts:**
+  - log-loss skill > 0 on ≥ 70% of CPCV paths;
+  - Diebold–Mariano p < 0.05 against the base rate **and** against the price-only model;
+  - calibration slope between 0.8 and 1.2;
+  - the same sign on both holdouts.
+- **Decisions:**
+  - positive **timing value** (§13) against both the exposure-matched constant position **and** the best baseline, with SPA p < 0.05;
+  - DSR ≥ 0.95 and PBO ≤ 0.2;
+  - agreement on both holdouts, with maximum drawdown no worse than buy-and-hold;
+  - survives 2× costs and +1 day lag.
+- **Routing:**
+  - If the ML passes, the ML drives recommendations.
+  - Otherwise, the simplest passing baseline drives them.
+  - If nothing passes, the site runs in **"no validated edge" mode**: risk dashboard, event alerts and your own rules, labelled as such.
+- The pre-registration is committed to the **public** repo. Its git timestamp proves the criteria were set first.
+
+### 7.7 Test the tester (before any real model)
+
+Run the whole harness on synthetic markets with fat tails and volatility clustering.
+
+- **Pure noise** must be rejected at least 95% of the time.
+- **Injected signals** of known strength (IC 0.05 and 0.10) measure the harness's real detection power.
+- **A planted leak** must be caught.
+
+### 7.8 Live tracking that can't quietly be rewritten
+
+- **Append-only table.** Every prediction goes into an append-only table; database triggers block UPDATE and DELETE.
+- **Hash chain.** Each row stores the model version, a hash of its inputs, and the previous row's hash.
+- **Public anchor.** The latest hash is committed daily to a `ledger` branch of the public repo. This gives a public timestamp without revealing any data.
+- **Report card.** It is computed **only** from the ledger.
+- **Retraining.** It follows a pre-registered schedule, and a new model version never touches existing ledger rows.
+
+## 8. Daily pipeline and operations
+
+- **Schedule.** GitHub Actions runs at about 18:17 and 20:47 America/New_York, off the top of the hour. The second run is a no-op if the first succeeded.
+- **Calendar.** Holidays and half-days come from an exchange calendar (`exchange_calendars`, XNYS).
+- **Data checks.** If any check fails: no new recommendation, a "stale data" banner, and a Telegram alert.
+  - The session's bar must be present in ≥ 2 sources.
+  - Closes must agree within 0.5%.
+  - Any move over 20% needs confirmation from 2 sources.
+- **Keep-alive (three layers):**
+  1. ledger commits count as repository activity;
+  2. an API "enable workflow" job runs twice a month;
+  3. healthchecks.io alerts if no successful run lands within 26 hours.
+- **Security, public repo:**
+  - secrets only in GitHub Actions secrets;
+  - secret scanning and push protection on;
+  - third-party actions pinned to commit SHAs;
+  - least-privilege `permissions:`;
+  - no `pull_request_target`.
+- **Security, Supabase:**
+  - row-level security on every table, plus explicit GRANTs;
+  - **sign-ups disabled** once your account exists;
+  - password plus TOTP MFA;
+  - only the publishable key ships in the site.
+
+## 9. Website (private, single user)
+
+1. **Overview.** Price chart with trend lines and past signals. Current state (Buy/Wait or Hold/Trim/Exit) with its probability, uncertainty band and top drivers. A data-freshness indicator.
+2. **Positions.** Add lots (date, price, quantity, fees, account type). P&L in USD and GBP. A recommendation per lot. Your own hard rules.
+3. **Risk & events.** Forecast volatility; P(drawdown > 20% within 13 weeks); filing events; insider and short-interest changes; macro regime.
+4. **Report card.** Timing value and results vs buy-and-hold and the baselines, with confidence intervals. Calibration plot. Model versions. "Ledger intact" check.
+5. **Methodology.** Pre-registration, frozen validation results, data sources and licences, limitations.
+
+**Stack:** Vite + TypeScript + supabase-js + lightweight-charts (Apache-2.0), built by GitHub Actions and deployed to GitHub Pages.
+
+## 10. Repo layout
+
+```
+nvda-track/
+├─ PLAN.md
+├─ docs/                  PREREGISTRATION.md, DATA_SOURCES.md, METHODOLOGY.md, results/
+├─ research/              Python package `nvtrack`
+│  ├─ nvtrack/connectors/ sec, fred, finra, french, yahoo (then tiingo, alpaca, cftc, wiki)
+│  ├─ nvtrack/pit/        point-in-time store (available_at logic)
+│  ├─ nvtrack/features/   nvtrack/labels/   nvtrack/models/   nvtrack/decision/
+│  ├─ nvtrack/validation/ cpcv, metrics, spa, dsr, pbo, bootstrap, power, trial registry
+│  └─ tests/              offline tests on synthetic data; `-m live` smoke tests
+├─ pipeline/              daily job entry points
+├─ web/                   Vite + TS site
+├─ supabase/migrations/   schema, RLS, grants, append-only triggers
+├─ .github/workflows/     ci.yml, daily.yml, pages.yml, keepalive.yml
+└─ data/                  local Parquet store (gitignored, never committed)
+```
+
+## 11. Phases and gates
+
+| # | Phase | Gate to move on |
+|---|---|---|
+| 0 | Repo scaffold, CI, licence notes, `.gitignore` for data | CI green; no data tracked |
+| 1 | Point-in-time data layer: connectors, `available_at`, quality checks, price reconciliation, U1/U2 builders, coverage report | Truncation tests pass; coverage ≥ 95% in the years used |
+| 2 | Validation harness: CPCV, purge/embargo, DM, SPA/StepM, DSR, PBO, bootstrap, power, trial registry | §7.7 synthetic tests pass |
+| 3 | Baselines on U1, U2 and U3 | Baseline report frozen |
+| 4 | **Pre-registration committed** | Public timestamp |
+| 5 | Features and models on development data; ablations | §7.6 development criteria |
+| 6 | One-shot holdouts; results published whatever they show | Routing decision: ML, baseline, or no-edge |
+| 7 | Production pipeline, Supabase, ledger, alerts, monitoring | 2 weeks of clean shadow runs |
+| 8 | Website | Works end to end on your phone |
+| 9 | Live forward test; quarterly reviews under pre-registered rules | Ongoing |
+
+**Rough effort:** phases 0–3 take about 1–2 weeks of sessions, phases 4–6 another 1–2 weeks, and phases 7–8 about a week. After that, it needs months of live evidence before it can be trusted.
+
+## 12. Known unknowns
+
+- **GDELT access.** The DOC API throttled every request we made; raw files work but are heavy; the BigQuery sandbox route is untested.
+- **Tiingo's "500 unique symbols/month" free cap** [3rd-party].
+- **Tiingo delisted coverage** is patchy before 2016 and missing for recycled tickers. So U2 keeps some survivorship bias before about 2016, and the coverage report will quantify it.
+- **FINRA short-interest history before 2018.** The public file path starts in 2018; an older archive is mentioned but not located.
+- **FINRA corrections.** The files hold the current version, so a record corrected after first publication (`revisionFlag`) shows the corrected value: a small look-ahead. Its size will be measured by counting flagged rows once the archive is downloaded.
+- **Whether ledger pushes count as "activity"** under GitHub's 60-day rule. This is why there is also an API keep-alive and a dead-man's switch.
+- **Free tiers change.** Every connector fails loudly, so we'll know the same day.
+
+## 13. Decisions (made 2026-12-14)
+
+1. **Objective: timing value.** The strategy's certainty-equivalent return (mean–variance, relative risk aversion γ = 3, after costs and tax) minus that of a **constant position with the same average exposure**.
+   - *Why not just beat 100% buy-and-hold on a risk-adjusted score?* On a ~50%-volatility stock, permanently holding half beats holding all of it on almost any risk-adjusted score. A model could "win" just by being timid, which you could do yourself without a model. The exposure-matched benchmark only credits knowing *when* to hold less.
+   - γ = 3 is the conventional value in certainty-equivalent studies of return predictability. Sensitivity is reported at γ = 1 (pure growth) and γ = 5.
+   - Guardrails: maximum drawdown no worse than buy-and-hold in both holdouts; CAGR and results against 100% buy-and-hold are always shown.
+2. **Hosting: GitHub Pages.** No credit meter, same repo, free. Requires the repo to be public.
+3. **Go-ahead.** Phases 0–1 started. The first commits go straight to `main` to bootstrap the empty repo.
+
+---
+
+## Sources
+
+**Research**
+- Goyal & Welch 2008: https://academic.oup.com/rfs/article-abstract/21/4/1455/1565737
+- Lo & Remorov 2017: https://dspace.mit.edu/handle/1721.1/107017 (summary: https://www.cxoadvisory.com/equity-premium/stop-losses-on-stock-positions-in-depth)
+- Kaminski & Lo 2014: https://dspace.mit.edu/handle/1721.1/114876
+- Lim, Wang & Yao 2018: https://econpapers.repec.org/RePEc:eee:jbfina:v:97:y:2018:i:c:p:283-296
+- Cederburg et al. 2020: https://econpapers.repec.org/RePEc:eee:jfinec:v:138:y:2020:i:1:p:95-117
+- Bartov & Konchitchki 2017: https://faculty.haas.berkeley.edu/yaniv/files/Papers_Publications/SEC-Filings-Regulatory-Deadlines-Capital-Market-Consequences_Bartov-Konchitchki_AH.pdf
+- Brandt et al. 2008 (summary): https://quantpedia.com/strategies/post-earnings-announcement-effect/
+- Cohen, Malloy & Pomorski 2012: https://www.nber.org/papers/w16454
+- Harvey, Liu & Zhu 2016: https://www.nber.org/papers/w20592
+- Arian, Norouzi Mobarekeh & Seco 2024: https://doi.org/10.1016/j.knosys.2024.112477
+- Bailey et al. (PBO): https://papers.ssrn.com/abstract=2326253
+- Certainty-equivalent gains with γ = 3 (example of the convention): https://sbfc.sydney.edu.au/2023/papers/SBFC2023_8E3.pdf
+- Triple-barrier / meta-labelling: https://hudsonthames.org/does-meta-labeling-add-to-signal-efficacy/
+- `arch` (SPA, StepM, MCS, bootstraps): https://pypi.org/project/arch/
+
+**Data**
+- SEC EDGAR APIs: https://www.sec.gov/search-filings/edgar-application-programming-interfaces
+- SEC fair access (10 req/s, declared User-Agent): https://www.sec.gov/os/accessing-edgar-data
+- EDGAR filing-date timing (5:30 pm rule): https://www.sec.gov/page/edgar-how-do-i-determine-status-my-filing and https://www.mayerbrown.com/en/insights/publications/2026/12/the-market-never-sleeps-but-edgar-and-many-market-participants-still-do
+- NVIDIA 8-K, CEO transition: https://www.sec.gov/Archives/edgar/data/0001045810/000104581026000082/nvidiaannouncesceotransiti.htm
+- NVIDIA 8-K, reinstatement: https://www.sec.gov/Archives/edgar/data/0001045810/000104581026000090/nov23pressrelease.htm
+- SEC insider transactions data sets: https://www.sec.gov/data-research/sec-markets-data/insider-transactions-data-sets
+- SEC 13F data sets: https://www.sec.gov/data-research/sec-markets-data/form-13f-data-sets
+- SEC 10b5-1 checkbox: https://www.sec.gov/resources-small-businesses/small-business-compliance-guides/insider-trading-arrangements-and-related-disclosures
+- FINRA equity short interest: https://www.finra.org/finra-data/browse-catalog/equity-short-interest/data
+- FINRA reporting schedules, archived 2018–2020 (settlement and exchange receipt dates): https://web.archive.org/web/20190602173819/http://www.finra.org:80/industry/short-interest-reporting and https://web.archive.org/web/20200718232030/https://www.finra.org/filing-reporting/regulatory-filing-systems/short-interest
+- FINRA short-sale volume: https://www.finra.org/finra-data/browse-catalog/short-sale-volume-data
+- FRED/ALFRED (fredapi): https://github.com/mortada/fredapi; https://alfred.stlouisfed.org/
+- Ken French data library: https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html
+- Tiingo docs and licence: https://api.tiingo.com/documentation; symbology: https://api.tiingo.com/documentation/appendix/symbology
+- Alpaca market data: https://docs.alpaca.markets/docs/about-market-data-api
+- Twelve Data pricing: https://twelvedata.com/pricing
+- Wikimedia API access policy (User-Agent): https://www.mediawiki.org/wiki/Wikimedia_APIs/Access_policy
+- GDELT DOC API: https://blog.gdeltproject.org/gdelt-doc-2-0-api-debuts/; BigQuery sandbox: https://cloud.google.com/blog/products/data-analytics/query-without-a-credit-card-introducing-bigquery-sandbox
+- Survivorship bias overview: https://www.quantrocket.com/blog/survivorship-bias
+
+**Infrastructure**
+- GitHub Actions schedule (60-day rule, delays): https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows
+- GitHub Actions cron time zones (March 2026): https://github.blog/changelog/2026-03-26-github-actions-late-march-2026-updates
+- GitHub Actions billing: https://docs.github.com/en/billing/concepts/product-billing/github-actions
+- GitHub Pages limits: https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits
+- Keepalive via API: https://www.npmjs.com/package/keepalive-workflow
+- Netlify credits: https://docs.netlify.com/manage/billing/billing-for-credit-based-plans/how-credits-work/
+- Supabase pricing: https://supabase.com/pricing; pausing: https://supabase.com/docs/guides/platform/free-project-pausing
+- Supabase API keys: https://supabase.com/docs/guides/api/api-keys
+- Supabase GRANT change: https://supabase.com/changelog/45329-breaking-change-tables-not-exposed-to-data-and-graphql-api-automatically
+- healthchecks.io pricing: https://healthchecks.io/pricing/
+- pandas 3.0 release notes: https://pandas.pydata.org/community/blog/pandas-3.0.html
+- UK CGT 2026/27: https://www.gov.uk/guidance/capital-gains-tax-rates-and-allowances

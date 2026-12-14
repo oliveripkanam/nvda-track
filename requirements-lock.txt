@@ -1,0 +1,25 @@
+# Exact versions used in development and CI (Python 3.13).
+# Regenerate with: pip freeze --exclude-editable > requirements-lock.txt
+certifi==2026.11.20
+charset-normalizer==3.5.3
+colorama==0.4.6
+exchange_calendars==4.13.4
+idna==3.22
+iniconfig==2.3.1
+korean_lunar_calendar==0.4.0
+numpy==2.5.5
+packaging==26.4
+pandas==3.1.2
+pluggy==1.7.0
+pyarrow==26.0.1
+Pygments==2.21.0
+pyluach==2.3.0
+pytest==9.2.0
+python-dateutil==4.0.0
+PyYAML==6.0.4
+requests==2.34.2
+responses==0.26.3
+ruff==0.17.7
+toolz==1.2.0
+tzdata==2026.6
+urllib3==2.8.0
