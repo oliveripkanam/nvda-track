@@ -885,7 +885,7 @@ def _ci(interval: Interval) -> str:
     )
 
 
-def _panel_stats(result: RuleResult) -> tuple[float, float]:
+def panel_stats(result: RuleResult) -> tuple[float, float]:
     """Average exposure and exposure traded per year, over the scored asset-weeks."""
     scored = result.gain.notna().to_numpy()
     exposure = float(result.exposure.to_numpy()[scored].mean())
@@ -893,7 +893,7 @@ def _panel_stats(result: RuleResult) -> tuple[float, float]:
     return exposure, traded
 
 
-def _drawdown_gap(result: RuleResult, hold: RuleResult) -> float:
+def drawdown_gap(result: RuleResult, hold: RuleResult) -> float:
     """Median over assets of the maximum drawdown minus buy-and-hold's, on the same weeks."""
     gaps = []
     for column in result.strategy.columns:
@@ -1061,7 +1061,7 @@ def _trials_section(dev: Development, tv: pd.Series) -> list[str]:
     rows = []
     for name in [s.name for s in dev.strategies] + list(TIMING_BASELINES):
         paths = dev.cpcv_tv[name]
-        exposure, traded = _panel_stats(dev.wf[name])
+        exposure, traded = panel_stats(dev.wf[name])
         mark = " (selected)" if name == dev.selected.name else ""
         rows.append(
             [
@@ -1275,14 +1275,14 @@ def _nvda_section(dev: Development) -> list[str]:
     rows = []
     shown = dict.fromkeys([dev.selected.name, "zero+naive", "zero+har", *TIMING_BASELINES])
     for name in shown:
-        exposure, traded = _panel_stats(results[name])
+        exposure, traded = panel_stats(results[name])
         rows.append(
             [
                 f"`{name}`",
                 pct(tv[name], 2, sign=True),
                 pct(exposure, 0),
                 num(traded),
-                pct(_drawdown_gap(results[name], hold), 1, sign=True),
+                pct(drawdown_gap(results[name], hold), 1, sign=True),
             ]
         )
     lines += table(
