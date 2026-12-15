@@ -12,6 +12,7 @@ the trial registry unless an identical one is already there, so running it again
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 import time
 from collections.abc import Callable, Mapping, Sequence
@@ -523,6 +524,7 @@ def develop(
         "nvda_rows": len(nvda.rows),
         "nvda_har_refits": len(nv_splits),
         "seconds": time.perf_counter() - started,
+        "environment": run_environment(),
     }
     return Development(
         u1=u1,
@@ -559,6 +561,16 @@ def scored_span(result: RuleResult, panel: Panel) -> tuple[int, object, object]:
         raise RuntimeError(f"{result.name} scored no weeks")
     starts, ends = panel.schedule.starts[scored], panel.schedule.ends[scored]
     return int(scored.sum()), starts[0].date(), ends[-1].date()
+
+
+def run_environment() -> str:
+    """Where the run happened, for the report."""
+    run = os.environ.get("GITHUB_RUN_ID")
+    cpus = os.cpu_count()
+    if run:
+        commit = os.environ.get("GITHUB_SHA", "")[:7]
+        return f"GitHub Actions run {run} (commit {commit}, {cpus} CPUs)"
+    return f"a local machine ({cpus} CPUs)"
 
 
 def _shape(strategy: Strategy) -> tuple:
@@ -828,6 +840,8 @@ def report(dev: Development, *, registry: TrialRegistry, reps: int, seed: int) -
         "models, tests and rules of [PREREGISTRATION.md](PREREGISTRATION.md), run on U1's "
         f"development data (to {universes.DEVELOPMENT_END.date()}). Summary statistics only; "
         "no data. Software versions: `requirements-lock.txt` at this commit.",
+        "",
+        f"Run on {info['environment']}, in {info['seconds'] / 60:.0f} minutes.",
         "",
         "**This report is committed before the holdouts are opened** (§2.2, §9). Nothing after "
         f"{universes.DEVELOPMENT_END.date()} and nothing from U4 was read to make it.",

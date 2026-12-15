@@ -18,8 +18,10 @@ The design, evidence and validation plan are in [PLAN.md](PLAN.md).
   ([docs/baselines.md](docs/baselines.md)). Phase 4, the pre-registration that freezes the
   models, tests and pass/fail rules before any model is fitted
   ([docs/PREREGISTRATION.md](docs/PREREGISTRATION.md), timestamped with OpenTimestamps).
+- **In progress:** Phase 5, the pre-registered models on the development data. The code is
+  done; the run happens on GitHub Actions and writes [docs/models.md](docs/models.md).
 - **Not yet:** the sources that need free accounts (Tiingo, Alpaca), and with them the
-  semiconductor universe (U2); models, alerts and the website.
+  semiconductor universe (U2); the holdout test, alerts and the website.
 
 ## Layout
 
@@ -40,6 +42,11 @@ research/nvtrack/
   baselines.py     the fixed baseline rules
   backtest.py      scoring rules by timing value, and the random-timing control
   baseline_report.py  the baseline report and its trial records
+  features.py, labels.py, dataset.py  the modelling table: features and 13-week labels
+  models.py, decision.py, strategies.py  the model menu, forecasts to positions, the trials
+  experiment.py    CPCV and walk-forward fitting, in parallel processes
+  model_report.py  the development run: selection, criteria D1-D6 and the report
+  snapshot.py      digests of the downloaded data, so later runs can prove they used the same
 research/tests/    offline tests on synthetic data, plus opt-in live checks
 docs/              generated reports with summary statistics only, never data
 docs/results/      the trial registry: every configuration evaluated, hash-chained
@@ -71,6 +78,20 @@ any configuration the trial registry doesn't have yet):
 ```
 python -m nvtrack.baseline_report --out docs/baselines.md
 ```
+
+## Heavy runs (GitHub Actions)
+
+Model fitting takes the whole machine for a while, so it runs on GitHub's servers, not on a
+laptop. The `research` workflow downloads the data itself, runs the step and commits only the
+report, the trial registry and the data's digests:
+
+```
+gh workflow run research.yml -f step=development   # phase 5: writes docs/models.md
+gh run watch                                       # follow it
+```
+
+The downloaded data stay in the Actions cache (readable only by this repository's workflows),
+so the holdout run uses exactly the same files.
 
 ## Data
 

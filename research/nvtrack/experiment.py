@@ -26,6 +26,7 @@ work is scheduled.
 
 from __future__ import annotations
 
+import multiprocessing
 import os
 from collections.abc import Callable, Sequence
 from concurrent.futures import ProcessPoolExecutor
@@ -146,8 +147,13 @@ def run_tasks(
             return [fn(task) for task in tasks]
         finally:
             _STATE.clear()
+    # Workers start as fresh interpreters on every platform: a forked copy of a process
+    # that has already run LightGBM's OpenMP threads can deadlock (as on Linux CI).
     with ProcessPoolExecutor(
-        max_workers=min(workers, len(tasks)), initializer=_init, initargs=(main, external)
+        max_workers=min(workers, len(tasks)),
+        mp_context=multiprocessing.get_context("spawn"),
+        initializer=_init,
+        initargs=(main, external),
     ) as pool:
         return list(pool.map(fn, tasks))
 
