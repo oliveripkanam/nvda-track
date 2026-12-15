@@ -43,7 +43,9 @@ def test_chunking_does_not_change_the_answer():
     whole = probability_of_backtest_overfitting(m, 8)
     pieces = probability_of_backtest_overfitting(m, 8, chunk_size=7)
     np.testing.assert_array_equal(whole.logits, pieces.logits)
-    np.testing.assert_array_equal(whole.out_of_sample_best, pieces.out_of_sample_best)
+    # matrix products of other shapes may add in another order: equal to rounding
+    np.testing.assert_allclose(whole.out_of_sample_best, pieces.out_of_sample_best, rtol=1e-12)
+    np.testing.assert_allclose(whole.in_sample_best, pieces.in_sample_best, rtol=1e-12)
 
 
 def test_pure_noise_is_overfit_about_half_the_time():
@@ -81,6 +83,23 @@ def test_identical_configurations_share_the_middle_rank():
     result = probability_of_backtest_overfitting(m, 4)
     np.testing.assert_allclose(result.logits, 0.0)  # rank 2 of 3: exactly the median
     assert result.pbo == 1.0
+
+
+def test_rounding_differences_still_count_as_ties():
+    column = np.random.default_rng(4).normal(0, 1, 64)
+    m = np.column_stack([column, column * (1 + 4e-16), column])  # same strategy, rounded apart
+    result = probability_of_backtest_overfitting(m, 4)
+    np.testing.assert_allclose(result.logits, 0.0)
+
+
+def test_an_infinite_selection_ties_only_with_another_infinity():
+    rng = np.random.default_rng(5)
+    m = rng.normal(0, 1, (64, 3))
+    m[:, 0] = 0.01  # constant positive return: Sharpe is +inf in every block set
+    result = probability_of_backtest_overfitting(m, 4)
+    # selected every time, and alone at the top out of sample: rank 3 of 3
+    np.testing.assert_allclose(result.logits, np.log(0.75 / 0.25))
+    assert result.pbo == 0.0
 
 
 def test_rejects_bad_inputs():

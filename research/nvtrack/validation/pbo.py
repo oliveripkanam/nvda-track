@@ -9,7 +9,9 @@ choices where it lands at or below the median.
 
 Each set's mean and variance are combined from per-block means and sums of squared
 deviations, which is exact and keeps an all-zero stretch (a strategy out of the market)
-exactly zero, so its Sharpe ratio is 0 rather than rounding noise.
+exactly zero, so its Sharpe ratio is 0 rather than rounding noise. Out-of-sample values
+within a relative 1e-12 of the selection's count as ties, so identical configurations share
+a rank whatever order the platform's linear algebra adds things up in.
 """
 
 from __future__ import annotations
@@ -20,6 +22,8 @@ from typing import Literal
 
 import numpy as np
 from numpy.typing import ArrayLike
+
+TIE_TOLERANCE = 1e-12  # relative: closer than this to the selection counts as a tie
 
 
 @dataclass(frozen=True)
@@ -94,8 +98,12 @@ def probability_of_backtest_overfitting(
         out_sample = _set_metric(1.0 - mask, counts, sums, square_sums, deviations, metric)
         best = np.argmax(in_sample, axis=1)
         selected = out_sample[rows, best][:, None]
-        below = (out_sample < selected).sum(axis=1)
-        ties = (out_sample == selected).sum(axis=1)  # includes the selection itself
+        with np.errstate(invalid="ignore"):  # inf - inf
+            gap = np.abs(out_sample - selected)
+        near = np.isfinite(selected) & (gap <= TIE_TOLERANCE * np.abs(selected))
+        tied = (out_sample == selected) | near
+        below = ((out_sample < selected) & ~tied).sum(axis=1)
+        ties = tied.sum(axis=1)  # includes the selection itself
         rank = below + (ties + 1) / 2.0  # average rank; 1 = worst out-of-sample
         omega = rank / (n_configs + 1)
         logits.append(np.log(omega / (1.0 - omega)))
