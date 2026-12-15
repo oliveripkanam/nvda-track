@@ -1,4 +1,4 @@
-# nvda-track: plan (v1.1, 2026-12-14)
+# nvda-track: plan (v1.2, 2026-12-15)
 
 > A decision-support tool for one person's NVDA position. **Not financial advice.**
 > Nothing in this plan is frozen until `docs/PREREGISTRATION.md` is committed (see §7.6).
@@ -29,7 +29,7 @@
 | The earnings-announcement return predicts drift, standing in for the earnings surprise | Brandt, Kishore, Santa-Clara & Venkatachalam 2008 [docs, via summary] | A free substitute for paid analyst-estimate data |
 | Only "opportunistic" insider trades predict returns; routine ones don't | Cohen, Malloy & Pomorski 2012 [docs] | Separate out 10b5-1-plan and routine sales |
 | Given how much the field has data-mined, new factors need t > 3 | Harvey, Liu & Zhu 2016 [docs] | A higher bar for adding features |
-| Combinatorial purged CV (CPCV) prevents false discoveries better than walk-forward | Arian, Norouzi Mobarekeh & Seco 2024 [docs] | CPCV is our main validation scheme |
+| Combinatorial purged CV (CPCV) prevents false discoveries better than walk-forward | Arian, Norouzi Mobarekeh & Seco 2024 [docs] | CPCV for choosing models and for PBO; the formal significance tests use walk-forward predictions (§7.3) |
 | Probability of backtest overfitting can be estimated with CSCV | Bailey, Borwein, López de Prado & Zhu 2017 [docs] | Report PBO for every strategy family |
 
 ### 2.1 Statistical power (the uncomfortable maths)
@@ -180,7 +180,7 @@ The price feeds are licensed for personal/internal use. Therefore:
 
 ### 6.4 Decision layer (position-aware)
 
-- **Target exposure.** The forecasts become a target exposure per lot: 100, 75, 50, 25 or 0%. Proposed mapping: today's forecast excess return per unit of variance, divided by its long-run (expanding-window) normal, clipped to [0, 1] and rounded to the nearest step. Fees, slippage, FX and tax then decide whether the change is worth making. In normal conditions this means holding 100%. The risk-aversion constant cancels out of the ratio, so it only enters the evaluation (§13).
+- **Target exposure.** The forecasts become a target exposure per lot: 100, 75, 50, 25 or 0%. Proposed mapping: today's forecast excess return per unit of variance, divided by its long-run (expanding-window) normal, clipped to [0, 1] and rounded to the nearest step. Fees, slippage, FX and tax then decide whether the change is worth making. In normal conditions this means holding 100%. The risk-aversion constant cancels out of the ratio, so it only enters the evaluation (§13). The steps matter: on synthetic markets, an all-or-nothing rule's extra variance cancelled a weak signal's timing gain under the γ = 3 objective, while 25% steps kept most of it (§7.7).
 - **Tax.** In a tax-free account (e.g. an ISA) there is no tax term. In a taxable account, realising a large gain raises the bar for selling. The capital gains tax rate and allowance are configurable; the UK 2026/27 figures are 18%/24% with a £3,000 allowance [docs].
 - **Hysteresis.** The recommendation changes only if the target moves at least one step and stays there for 2 consecutive weekly decisions.
 - **Event alerts.** These go out immediately as "review" notices with context. They are separate from the weekly decision.
@@ -215,16 +215,19 @@ The price feeds are licensed for personal/internal use. Therefore:
 
 ### 7.3 Splits
 
-- **Development:** everything before 2022, using **CPCV** (e.g. 10 groups, 2 test groups: 45 splits, 9 backtest paths).
-  - Purging equals the label horizon.
-  - Embargo is 4 weeks.
+- **Development:** everything before 2022, used in two ways.
+  - **CPCV** (10 groups, 2 test groups: 45 splits, 9 backtest paths) for choosing between models, the spread of results across paths, and PBO. Purging removes every training label whose window overlaps a test span; the embargo is 4 weeks.
+  - **Walk-forward predictions** for the formal tests in §7.4. The first 156 weeks only train. Models are refitted every 52 weeks, each time on labels that had ended by the first week they predict.
+  - *Why not CPCV for the formal tests:* each CPCV group is test data for some models and training data for others. Errors on distant dates are then linked through the models they share, and the test's standard error can't see that. On pure noise in seven synthetic settings (`docs/calibration.md`), the Clark–West statistic on CPCV predictions had a spread of 1.30–1.46 instead of 1 (1.7–2.1 times the variance) and was centred at −0.5 to −0.7. The two errors roughly cancel at the 5% level (3.5–6.8% false positives), but the p-values are wrong. On walk-forward predictions the spread was 0.88–1.00, with 2.0–5.2% false positives.
 - **Time holdout:** 2022-01-01 to latest. Opened **once**, after the freeze.
 - **Cross-sectional holdout:** 30% of U2 tickers, chosen by a pre-registered random seed. Never touched during development.
 - **Live forward test** from launch: the only fully clean test.
 
 ### 7.4 Statistics
 
-- **Forecast losses:** Diebold–Mariano tests with HAC errors, against the base rate and against a price-only model.
+- **Forecast losses**, on the walk-forward predictions (§7.3):
+  - **Clark–West** test against the base rate and against the price-only model. Our models contain both of these, i.e. they *nest* them. Against a nested model the plain Diebold–Mariano comparison is badly undersized: estimating the extra coefficients adds noise even when they are truly zero, so the larger model's squared error is expected to be higher. Clark & West report a median size below 1% for nominal 10% tests of one-step-ahead forecasts. Their MSPE-adjusted version corrects this. It is one-sided and uses squared error (the Brier score for binary labels), with an autocorrelation-consistent standard error over lags up to h − 1.
+  - **Diebold–Mariano**, with the Harvey–Leybourne–Newbold small-sample correction as in R's `forecast::dm.test`, for models that don't nest each other.
 - **Strategy sets:** Hansen **SPA** and **StepM** (Python `arch`), against the exposure-matched benchmark, buy-and-hold and the best baseline.
 - **Deflated Sharpe Ratio,** using the total trial count from the experiment registry.
 - **PBO via CSCV** (S = 16).
@@ -246,7 +249,7 @@ These are proposals, to be frozen in `docs/PREREGISTRATION.md` before any holdou
 
 - **Forecasts:**
   - log-loss skill > 0 on ≥ 70% of CPCV paths;
-  - Diebold–Mariano p < 0.05 against the base rate **and** against the price-only model;
+  - Clark–West p < 0.05 (one-sided, on walk-forward predictions) against the base rate **and** against the price-only model;
   - calibration slope between 0.8 and 1.2;
   - the same sign on both holdouts.
 - **Decisions:**
@@ -267,6 +270,15 @@ Run the whole harness on synthetic markets with fat tails and volatility cluster
 - **Pure noise** must be rejected at least 95% of the time.
 - **Injected signals** of known strength (IC 0.05 and 0.10) measure the harness's real detection power.
 - **A planted leak** must be caught.
+
+**Results** (2026-12-15; full report in `docs/calibration.md`, rerun with `python -m nvtrack.validation.calibration`). All three checks pass.
+
+- **Forecasts** (400 markets of 20 assets × 1040 weeks, 13-week labels, walk-forward Clark–West): pure noise was flagged in 2.5% of markets and shuffled labels in 3.8%. IC 0.05 was found in 56% of markets and IC 0.10 in 98.5%. Plain Diebold–Mariano found only 7.5% and 60%.
+- **Strategies** (200 markets per row, 20 rules, γ = 3, 10 bp costs): SPA flagged pure noise in at most 0.5% of markets. In the boundary case with no costs and γ = 0, where noise rules exactly match their benchmarks, it flagged 3–5%. DSR never reached 0.95 on noise, and noise PBO averaged 0.51–0.53.
+- **Power on 20 assets:** SPA found a graded rule with IC 0.05 in 77% of markets, and with IC 0.10 in 96%.
+- **Power on one asset over 1200 weeks** (about the length of NVDA's development data): 2.5% and 28%. NVDA alone can't confirm a realistic edge, which is why acceptance rests on the universes (§2.1, §7.2).
+- **All-or-nothing vs graded:** a long/flat rule with IC 0.05 on 20 assets passed SPA in only 0.5% of markets, against 77% for the graded rule. Switching between 0% and 100% gives returns about twice the variance of a constant 50% position with the same average exposure, and at γ = 3 that cost cancels a weak signal's timing gain. Hence the 25% steps in §6.4.
+- **Planted leak:** the truncation-invariance check flags a centred moving average at every point where it is defined (`research/tests/test_validation_synthetic.py`).
 
 ### 7.8 Live tracking that can't quietly be rewritten
 
@@ -315,12 +327,13 @@ Run the whole harness on synthetic markets with fat tails and volatility cluster
 ```
 nvda-track/
 ├─ PLAN.md
-├─ docs/                  PREREGISTRATION.md, DATA_SOURCES.md, METHODOLOGY.md, results/
+├─ docs/                  PREREGISTRATION.md, DATA_SOURCES.md, METHODOLOGY.md, calibration.md, results/
 ├─ research/              Python package `nvtrack`
 │  ├─ nvtrack/connectors/ sec, fred, finra, french, yahoo (then tiingo, alpaca, cftc, wiki)
 │  ├─ nvtrack/pit/        point-in-time store (available_at logic)
 │  ├─ nvtrack/features/   nvtrack/labels/   nvtrack/models/   nvtrack/decision/
-│  ├─ nvtrack/validation/ cpcv, metrics, spa, dsr, pbo, bootstrap, power, trial registry
+│  ├─ nvtrack/validation/ cpcv + walk-forward, metrics, forecast tests, spa, dsr, pbo,
+│  │                      bootstrap, power, trial registry, synthetic markets, calibration
 │  └─ tests/              offline tests on synthetic data; `-m live` smoke tests
 ├─ pipeline/              daily job entry points
 ├─ web/                   Vite + TS site
@@ -335,7 +348,7 @@ nvda-track/
 |---|---|---|
 | 0 | Repo scaffold, CI, licence notes, `.gitignore` for data | CI green; no data tracked |
 | 1 | Point-in-time data layer: connectors, `available_at`, quality checks, price reconciliation, U1/U2 builders, coverage report | Truncation tests pass; coverage ≥ 95% in the years used |
-| 2 | Validation harness: CPCV, purge/embargo, DM, SPA/StepM, DSR, PBO, bootstrap, power, trial registry | §7.7 synthetic tests pass |
+| 2 | Validation harness: CPCV and walk-forward splits, purge/embargo, Clark–West and DM, SPA/StepM, DSR, PBO, bootstrap, power, trial registry | §7.7 synthetic tests pass |
 | 3 | Baselines on U1, U2 and U3 | Baseline report frozen |
 | 4 | **Pre-registration committed** | Public timestamp |
 | 5 | Features and models on development data; ablations | §7.6 development criteria |
@@ -356,7 +369,7 @@ nvda-track/
 - **Whether ledger pushes count as "activity"** under GitHub's 60-day rule. This is why there is also an API keep-alive and a dead-man's switch.
 - **Free tiers change.** Every connector fails loudly, so we'll know the same day.
 
-## 13. Decisions (made 2026-12-14)
+## 13. Decisions (1–3 made 2026-12-14, 4 on 2026-12-15)
 
 1. **Objective: timing value.** The strategy's certainty-equivalent return (mean–variance, relative risk aversion γ = 3, after costs and tax) minus that of a **constant position with the same average exposure**.
    - *Why not just beat 100% buy-and-hold on a risk-adjusted score?* On a ~50%-volatility stock, permanently holding half beats holding all of it on almost any risk-adjusted score. A model could "win" just by being timid, which you could do yourself without a model. The exposure-matched benchmark only credits knowing *when* to hold less.
@@ -364,6 +377,7 @@ nvda-track/
    - Guardrails: maximum drawdown no worse than buy-and-hold in both holdouts; CAGR and results against 100% buy-and-hold are always shown.
 2. **Hosting: GitHub Pages.** No credit meter, same repo, free. Requires the repo to be public.
 3. **Go-ahead.** Phases 0–1 started. The first commits go straight to `main` to bootstrap the empty repo.
+4. **Formal forecast tests use walk-forward predictions and Clark–West.** CPCV stays for choosing models, path distributions and PBO. Reasons and evidence: §7.3, §7.4, §7.7.
 
 ---
 
@@ -381,6 +395,9 @@ nvda-track/
 - Harvey, Liu & Zhu 2016: https://www.nber.org/papers/w20592
 - Arian, Norouzi Mobarekeh & Seco 2024: https://doi.org/10.1016/j.knosys.2024.112477
 - Bailey et al. (PBO): https://papers.ssrn.com/abstract=2326253
+- Bailey & López de Prado (deflated Sharpe ratio): https://www.davidhbailey.com/dhbpapers/deflated-sharpe.pdf
+- Clark & West 2007, tests for nested models (Journal of Econometrics 138(1), 291–311): https://econpapers.repec.org/RePEc:eee:econom:v:138:y:2007:i:1:p:291-311; working-paper text: https://www.kansascityfed.org/documents/5368/pdf-RWP05-05.pdf
+- Diebold–Mariano with the Harvey–Leybourne–Newbold correction, R `forecast::dm.test` source: https://github.com/robjhyndman/forecast/blob/master/R/DM2.R
 - Certainty-equivalent gains with γ = 3 (example of the convention): https://sbfc.sydney.edu.au/2023/papers/SBFC2023_8E3.pdf
 - Triple-barrier / meta-labelling: https://hudsonthames.org/does-meta-labeling-add-to-signal-efficacy/
 - `arch` (SPA, StepM, MCS, bootstraps): https://pypi.org/project/arch/

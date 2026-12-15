@@ -12,8 +12,10 @@ The design, evidence and validation plan are in [PLAN.md](PLAN.md).
 
 - **Done:** project scaffold (Phase 0). Phase 1 for the five sources that need no account:
   the point-in-time store, connectors, a full-history download and a data-quality report.
-- **Not yet:** the sources that need free accounts (Tiingo, Alpaca), the validation harness,
-  models, alerts and the website.
+  Phase 2, the validation harness, with its calibration on synthetic markets
+  ([docs/calibration.md](docs/calibration.md)).
+- **Not yet:** the sources that need free accounts (Tiingo, Alpaca), baselines, models,
+  alerts and the website.
 
 ## Layout
 
@@ -26,7 +28,11 @@ research/nvtrack/
   connectors/      SEC EDGAR, FRED, FINRA short interest, Ken French library, Yahoo prices
   ingest.py        downloads every source into the local data folder
   quality.py       data-quality checks and the coverage report
+  validation/      how a signal earns trust: CPCV and walk-forward splits, Clark-West and
+                   Diebold-Mariano tests, SPA/StepM, deflated Sharpe ratio, PBO, block
+                   bootstrap, power, the trial registry, and synthetic markets to test them on
 research/tests/    offline tests on synthetic data, plus opt-in live checks
+docs/              generated reports that hold no third-party data
 ```
 
 ## Setup
@@ -38,8 +44,15 @@ python -m venv .venv
 .venv\Scripts\activate            # Windows; macOS/Linux: source .venv/bin/activate
 pip install -r requirements-lock.txt
 pip install -e . --no-deps
-pytest                            # offline tests
+pytest                            # offline tests (about 15 s)
+pytest -m "not live and not slow" # the same without the synthetic calibration runs
 pytest -m live                    # checks the real data sources are reachable and unchanged
+```
+
+To regenerate the calibration report (about 5 minutes):
+
+```
+python -m nvtrack.validation.calibration --out docs/calibration.md
 ```
 
 ## Data
