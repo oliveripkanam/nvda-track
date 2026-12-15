@@ -28,6 +28,15 @@ def test_fred_series_are_current(series_id):
     assert (pit["available_at"] > pit["period_end"].dt.tz_localize("UTC")).all()
 
 
+@pytest.mark.skipif(not os.environ.get(config.ENV_FRED_API_KEY), reason="no FRED API key set")
+def test_fred_api_has_the_whole_series():
+    client = fred.FredClient()
+    assert client.route == "api"
+    obs = client.fetch("VIXCLS")
+    assert obs["date"].min() <= pd.Timestamp("1990-01-31")  # VIX starts in January 1990
+    assert obs["date"].max() >= recent(10)
+
+
 @pytest.mark.parametrize("date", ["2026-11-30", "2018-03-15"])
 def test_finra_short_interest_includes_nvda(date):
     frame = finra.FinraClient().fetch_short_interest(date)

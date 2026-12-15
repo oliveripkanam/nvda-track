@@ -1,17 +1,22 @@
 """Development report for the pre-registered models (docs/PREREGISTRATION.md §7-9; phase 5).
 
-    python -m nvtrack.model_report --out docs/models.md
+    python -m nvtrack.model_report --out docs/models.md --json docs/results/development.json
 
 Fits the model menu on U1's development data by CPCV and walk-forward, runs the family tests,
 selects one strategy, checks it against D1-D6, runs the development checks of the displayed
 probabilities and the canary diagnostic, and reports NVDA's development results with the
-same models. The report holds summary statistics only, never data. Every trial is recorded in
-the trial registry unless an identical one is already there, so running it again adds none.
+same models. The report holds summary statistics only, never data; the JSON file holds what
+the holdout step reads back (the selection, the pass/fail results, the timing values). Every
+trial is recorded in the trial registry unless an identical one is already there, so running
+it again adds none.
 """
 
 from __future__ import annotations
 
 import argparse
+import datetime
+import json
+import math
 import os
 import sys
 import time
@@ -797,6 +802,79 @@ def record_trials(registry: TrialRegistry, dev: Development) -> int:
     return added
 
 
+# --- machine-readable results -------------------------------------------------------------------
+
+
+def plain(value: object) -> object:
+    """``value`` as JSON-ready Python: numpy scalars as numbers, tuples as lists, dates as
+    ISO text and non-finite floats as None."""
+    if isinstance(value, Mapping):
+        return {str(key): plain(item) for key, item in value.items()}
+    if isinstance(value, list | tuple):
+        return [plain(item) for item in value]
+    if isinstance(value, np.generic):
+        value = value.item()
+    if isinstance(value, float):
+        return value if math.isfinite(value) else None
+    if value is None or isinstance(value, bool | int | str):
+        return value
+    if isinstance(value, datetime.date):
+        return value.isoformat()
+    raise TypeError(f"no JSON form for {type(value).__name__}")
+
+
+def development_record(dev: Development, *, seed: int) -> dict:
+    """What the holdout step reads back: the selected strategy and how to rebuild it, the
+    allowed feature sets, the displayed probabilities' penalties, every pass/fail result, and
+    the timing values that it must reproduce before it opens the holdouts."""
+    info = dev.info
+    record = {
+        "format": 1,
+        "development_end": universes.DEVELOPMENT_END.date(),
+        "seed": seed,
+        "reps": info["reps"],
+        "commit": os.environ.get("GITHUB_SHA"),
+        "environment": info["environment"],
+        "rows": info["rows"],
+        "strategies": {s.name: s.params() for s in dev.strategies},
+        "ens_parts": dev.ens_parts,
+        "family_tests": {
+            name: {"t": cw.statistic, "p": cw.pvalue} for name, cw in dev.family.items()
+        },
+        "allowed_sets": dev.allowed,
+        "selected": dev.selected.name,
+        "criteria": {c.code: c.passed for c in dev.criteria},
+        "development_pass": all(c.passed for c in dev.criteria),
+        "display": {
+            check.target: {"lambda": check.lam, "development_pass": check.development_pass}
+            for check in dev.display
+        },
+        "cpcv_median_timing_values": dev.cpcv_tv.median().to_dict(),
+        "walk_forward": {
+            "weeks": info["wf_weeks"],
+            "first_scored": info["wf_first_scored"],
+            "last_scored": info["wf_last_scored"],
+            "timing_values": timing_values(dev.wf),
+        },
+        "stress_timing_values": dev.stress,
+        "tests": {
+            "block": info["block"],
+            "spa_p": info["spa"].consistent,
+            "spa_vs_benchmark_p": info["spa_vs_benchmark"].consistent,
+            "stepm": info["stepm"],
+            "stepm_vs_benchmark": info["stepm_vs_benchmark"],
+            "pbo": info["pbo"],
+        },
+        "nvda_timing_values": timing_values(dev.nvda_results),
+    }
+    return plain(record)
+
+
+def record_json(dev: Development, *, seed: int) -> str:
+    record = development_record(dev, seed=seed)
+    return json.dumps(record, indent=2, sort_keys=True, allow_nan=False) + "\n"
+
+
 # --- the report -------------------------------------------------------------------------------
 
 
@@ -1217,6 +1295,7 @@ def _nvda_section(dev: Development) -> list[str]:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--out", help="write the report to this file (default: print it)")
+    parser.add_argument("--json", help="also write the machine-readable results to this file")
     parser.add_argument("--registry", default=str(REGISTRY), help="trial registry file")
     parser.add_argument("--reps", type=int, default=REPS, help="bootstrap and SPA resamples")
     parser.add_argument("--seed", type=int, default=SEED)
@@ -1238,6 +1317,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             handle.write(text)
     else:
         sys.stdout.buffer.write(text.encode("utf-8"))
+    if args.json:
+        record = record_json(dev, seed=args.seed)
+        Path(args.json).write_text(record, encoding="utf-8", newline="\n")
     print(f"done in {dev.info['seconds']:.0f} s", file=sys.stderr)
     return 0
 

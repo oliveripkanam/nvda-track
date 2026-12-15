@@ -1,4 +1,4 @@
-# nvda-track: plan (v1.4, 2026-12-15)
+# nvda-track: plan (v1.5, 2026-12-15)
 
 > A decision-support tool for one person's NVDA position. **Not financial advice.**
 > The models, tests and pass/fail rules are frozen in [docs/PREREGISTRATION.md](docs/PREREGISTRATION.md) (v1, 2026-12-15). Where it differs from §6 or §7 it wins; its §12 lists the differences and why.
@@ -108,7 +108,7 @@ The model designer (Claude) has knowledge of market history up to mid-2026. In t
 
 | Source | Coverage | Point-in-time rule | Status | Tier |
 |---|---|---|---|---|
-| **FRED** CSV (no key) / **ALFRED** vintages (free key): VIXCLS, VXNCLS (2001→), VXVCLS (2007→), BAA10Y (1986→), T10Y2Y, NFCI, DTWEXBGS, DTB3, DEXUSUK | Varies | Daily series: 09:00 ET on the next weekday. **Revised series (NFCI, DTWEXBGS) must use ALFRED vintages** | [live] | A/B |
+| **FRED** CSV (no key) or API (free key) / **ALFRED** vintages (free key): VIXCLS, VXNCLS (2001→), VXVCLS (2007→), BAA10Y (1986→), T10Y2Y, NFCI, DTWEXBGS, DTB3, DEXUSUK | Varies | Daily series: 09:00 ET on the next weekday. **Revised series (NFCI, DTWEXBGS) must use ALFRED vintages** | [live]. **The keyless CSV refuses GitHub's servers** (instant HTTP/2 error from a runner, 2026-12-15), while the API host answers there [live], so cloud jobs use the API: 120 requests a minute, attribution line required [docs] | A/B |
 | ~~FRED BAMLH0A0HYM2~~ (high-yield spread) | Only 2023-12 onward now (licence-limited) | – | [live] **excluded**; use BAA10Y | – |
 | CFTC Traders in Financial Futures, Nasdaq-100 (Socrata API) | 2006→ | Tuesday data, released Friday | [live] | C |
 | Wikipedia pageviews API ("Nvidia" article) | 2015-07→ | Next day. Wikimedia requires a User-Agent with contact details [docs] | [live] | C |
@@ -135,7 +135,8 @@ The price feeds are licensed for personal/internal use. Therefore:
 | Auth + database | **Supabase Free** | 500 MB DB; 5 GB egress; **paused after a week of low activity**, which the daily job prevents [live]. Use the new `sb_publishable_…` / `sb_secret_…` keys; legacy anon/service_role keys are being retired [docs]. New tables are **not exposed to the API without explicit GRANTs** [docs] |
 | Alerts | **Telegram bot** (free Bot API) | Instant phone notifications |
 | Dead-man's switch | **healthchecks.io** Hobbyist ($0: 20 jobs, 100 log entries each [live]) | Alerts you when the daily job *didn't* run, which GitHub won't tell you. Telegram integration [3rd-party] |
-| Local research | Your PC: Python 3.13.3 and git present [live]; pandas 3.x (copy-on-write, new string dtype) [docs] | Node.js not installed (free; only needed for local site previews, since CI can build it) |
+| Research runs | **GitHub Actions** (`research` workflow, started by hand), not your PC (decision 7) | Free: 2,000 minutes a month while the repo is private, unlimited standard runners once it is public [docs]. A job may run up to 6 hours [docs] |
+| Local editing | Your PC: Python 3.13.3 and git present [live]; pandas 3.x (copy-on-write, new string dtype) [docs] | Node.js not installed (free; only needed for local site previews, since CI can build it) |
 
 **Free accounts to create:** Supabase, Tiingo, Alpaca (market data only), FRED API key, Telegram bot (via @BotFather), healthchecks.io. Optional: Google Cloud BigQuery sandbox (for news tone).
 
@@ -381,7 +382,7 @@ nvda-track/
 - **Whether ledger pushes count as "activity"** under GitHub's 60-day rule. This is why there is also an API keep-alive and a dead-man's switch.
 - **Free tiers change.** Every connector fails loudly, so we'll know the same day.
 
-## 13. Decisions (1–3 made 2026-12-14, 4–6 on 2026-12-15)
+## 13. Decisions (1–3 made 2026-12-14, 4–7 on 2026-12-15)
 
 1. **Objective: timing value.** The strategy's certainty-equivalent return (mean–variance, relative risk aversion γ = 3, after costs and tax) minus that of a **constant position with the same average exposure**.
    - *Why not just beat 100% buy-and-hold on a risk-adjusted score?* On a ~50%-volatility stock, permanently holding half beats holding all of it on almost any risk-adjusted score. A model could "win" just by being timid, which you could do yourself without a model. The exposure-matched benchmark only credits knowing *when* to hold less.
@@ -395,6 +396,7 @@ nvda-track/
    - *Why DSR isn't a gate on the gains either:* DSR ≥ 0.95 needs the selected Sharpe ratio to beat the expected maximum of N null trials by 1.645 standard errors. With 20 independent trials that is a t-statistic of about 3.5, and more on the gains, whose squared-return terms give them very fat tails. SPA needs the 95th percentile of the bootstrapped maximum: about 2.8 for 20 independent trials, and less when some are clearly worse than the benchmark. On 20 synthetic assets DSR on the gains found a graded IC 0.05 rule in 0% of markets, SPA in 77% (§7.7).
    - Both DSRs are still reported for the selected strategy, with the trial count from the registry.
 6. **Pre-registration v1 frozen** (2026-12-15, [docs/PREREGISTRATION.md](docs/PREREGISTRATION.md)). Tier A models (ridge, LightGBM and HAR, 26 strategies plus the 7 timing baselines) are fitted on U1. CPCV picks one strategy; it must pass D1–D6 on development and then H-a to H-d on two holdouts: U1 after 2021 and U4, the other developed markets. Tier B waits for U2 and its own amendment.
+7. **Heavy runs on GitHub Actions** (2026-12-15). Model fitting took the whole PC, so it runs in the `research` workflow on GitHub's servers. The job downloads the data itself, keeps it in the Actions cache for the holdout run, and commits only reports, machine-readable results, the trial registry and the data's digests. FRED needs its free API key there (§4.4), stored as the repository secret `FRED_API_KEY`.
 
 ---
 

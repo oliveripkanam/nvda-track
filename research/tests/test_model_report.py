@@ -1,3 +1,5 @@
+import json
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -51,6 +53,29 @@ def test_report_records_trials_once(developed, tmp_path):
     before = registry.verify()
     mr.report(developed, registry=registry, reps=30, seed=mr.SEED)
     assert registry.verify() == before
+
+
+@pytest.mark.slow
+def test_the_json_record_holds_what_the_holdout_step_needs(developed):
+    record = json.loads(mr.record_json(developed, seed=mr.SEED))
+    assert record == mr.development_record(developed, seed=mr.SEED)
+    assert record["selected"] == developed.selected.name
+    assert record["strategies"][record["selected"]] == mr.plain(developed.selected.params())
+    assert list(record["criteria"]) == ["D1", "D2", "D3", "D4", "D5", "D6"]
+    assert record["development_pass"] == all(record["criteria"].values())
+    assert record["allowed_sets"] == list(developed.allowed)
+    assert set(record["display"]) == {"y_up", "y_dd"}
+    tv = record["walk_forward"]["timing_values"]
+    assert tv == mr.timing_values(developed.wf) and len(tv) == 26 + 8
+    assert record["development_end"] == "2021-12-31"
+
+
+def test_plain_makes_values_json_ready():
+    value = {"a": (np.float64(1.5), np.int64(2), np.bool_(True)), 3: [float("nan"), None]}
+    assert mr.plain(value) == {"a": [1.5, 2, True], "3": [None, None]}
+    assert mr.plain(pd.Timestamp("2021-12-31").date()) == "2021-12-31"
+    with pytest.raises(TypeError):
+        mr.plain(object())
 
 
 @pytest.mark.slow

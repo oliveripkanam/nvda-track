@@ -49,7 +49,8 @@ research/nvtrack/
   snapshot.py      digests of the downloaded data, so later runs can prove they used the same
 research/tests/    offline tests on synthetic data, plus opt-in live checks
 docs/              generated reports with summary statistics only, never data
-docs/results/      the trial registry: every configuration evaluated, hash-chained
+docs/results/      the trial registry (every configuration evaluated, hash-chained), the
+                   machine-readable results and the data's digests
 ```
 
 ## Setup
@@ -83,15 +84,20 @@ python -m nvtrack.baseline_report --out docs/baselines.md
 
 Model fitting takes the whole machine for a while, so it runs on GitHub's servers, not on a
 laptop. The `research` workflow downloads the data itself, runs the step and commits only the
-report, the trial registry and the data's digests:
+report, its machine-readable results, the trial registry and the data's digests:
 
 ```
 gh workflow run research.yml -f step=development   # phase 5: writes docs/models.md
 gh run watch                                       # follow it
 ```
 
+FRED refuses its keyless download from GitHub's servers, so the workflow needs a free FRED API
+key ([get one](https://fredaccount.stlouisfed.org/apikeys)) stored as the repository secret
+`FRED_API_KEY` (Settings, Secrets and variables, Actions). Only the download step sees it.
+
 The downloaded data stay in the Actions cache (readable only by this repository's workflows),
-so the holdout run uses exactly the same files.
+so the holdout run uses exactly the same files. Each run also keeps its outputs as a workflow
+artifact for 90 days, in case the commit can't be pushed.
 
 ## Data
 
@@ -109,11 +115,15 @@ SEC data needs `NVTRACK_SEC_USER_AGENT` (below); without it that source is skipp
 | `NVTRACK_SEC_USER_AGENT` | SEC EDGAR, which requires a declared contact | `nvda-track Jane Doe jane@example.com` |
 | `NVTRACK_USER_AGENT` | other sources (optional; include a contact) | `nvda-track/0.1 (jane@example.com)` |
 | `NVTRACK_DATA_DIR` | where downloaded data is stored (optional) | `./data` (the default) |
+| `NVTRACK_FRED_API_KEY` | FRED through its API instead of the keyless download (optional locally; needed on GitHub's servers) | 32 lowercase letters and digits |
 
 Set these as environment variables in your shell. The code reads them at run time; they are
-never written to the repository.
+never written to the repository. Errors and log lines show the FRED key as `***`.
 
 ## Data policy
 
 The repository holds code, not data. Several sources allow personal use only, so `data/` and
 data files are gitignored, and a test fails if one is ever tracked.
+
+This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of
+St. Louis.
