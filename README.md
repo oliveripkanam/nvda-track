@@ -15,7 +15,9 @@ The design, evidence and validation plan are in [PLAN.md](PLAN.md).
   Phase 2, the validation harness, with its calibration on synthetic markets
   ([docs/calibration.md](docs/calibration.md)). Phase 3, the baseline rules on the 49
   industry portfolios and on NVDA over the development period
-  ([docs/baselines.md](docs/baselines.md)).
+  ([docs/baselines.md](docs/baselines.md)). Phase 4, the pre-registration that freezes the
+  models, tests and pass/fail rules before any model is fitted
+  ([docs/PREREGISTRATION.md](docs/PREREGISTRATION.md), timestamped with OpenTimestamps).
 - **Not yet:** the sources that need free accounts (Tiingo, Alpaca), and with them the
   semiconductor universe (U2); models, alerts and the website.
 

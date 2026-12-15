@@ -1,7 +1,7 @@
-# nvda-track: plan (v1.3, 2026-12-15)
+# nvda-track: plan (v1.4, 2026-12-15)
 
 > A decision-support tool for one person's NVDA position. **Not financial advice.**
-> Nothing in this plan is frozen until `docs/PREREGISTRATION.md` is committed (see §7.6).
+> The models, tests and pass/fail rules are frozen in [docs/PREREGISTRATION.md](docs/PREREGISTRATION.md) (v1, 2026-12-15). Where it differs from §6 or §7 it wins; its §12 lists the differences and why.
 
 **Verification tags.** **[live]**: endpoint called or file downloaded and checked on 2026-12-14. **[docs]**: the vendor's official documentation, or the paper itself via its abstract or record. **[3rd-party]**: secondary source only; re-check at build time.
 
@@ -212,6 +212,7 @@ The price feeds are licensed for personal/internal use. Therefore:
   - It includes later-acquired or delisted names wherever price data exists.
   - Coverage is reported per year. Only years with ≥ 95% coverage are used.
 - **U3: NVDA,** the application target. Results are reported, but **NVDA alone never decides whether a model is accepted**.
+- **U4: other developed markets** (Europe, Japan, Asia Pacific ex Japan; Ken French regional market portfolios, daily since July 1990, in dollars). Added by the pre-registration as the markets holdout for tier A, so acceptance doesn't hinge on the Tiingo account that U2 needs. Never used in development.
 
 ### 7.3 Splits
 
@@ -245,7 +246,7 @@ The price feeds are licensed for personal/internal use. Therefore:
 
 ### 7.6 Pre-registration and pass/fail
 
-These are proposals, to be frozen in `docs/PREREGISTRATION.md` before any holdout is opened.
+These were the proposals. They are now frozen, with the refinements listed in its §12, in [docs/PREREGISTRATION.md](docs/PREREGISTRATION.md) §8 (criteria D1–D6 on development and H-a to H-d on the holdouts).
 
 - **Forecasts:**
   - log-loss skill > 0 on ≥ 70% of CPCV paths;
@@ -380,7 +381,7 @@ nvda-track/
 - **Whether ledger pushes count as "activity"** under GitHub's 60-day rule. This is why there is also an API keep-alive and a dead-man's switch.
 - **Free tiers change.** Every connector fails loudly, so we'll know the same day.
 
-## 13. Decisions (1–3 made 2026-12-14, 4–5 on 2026-12-15)
+## 13. Decisions (1–3 made 2026-12-14, 4–6 on 2026-12-15)
 
 1. **Objective: timing value.** The strategy's certainty-equivalent return (mean–variance, relative risk aversion γ = 3, after costs and tax) minus that of a **constant position with the same average exposure**.
    - *Why not just beat 100% buy-and-hold on a risk-adjusted score?* On a ~50%-volatility stock, permanently holding half beats holding all of it on almost any risk-adjusted score. A model could "win" just by being timid, which you could do yourself without a model. The exposure-matched benchmark only credits knowing *when* to hold less.
@@ -393,6 +394,7 @@ nvda-track/
    - *Why not active returns* (the rule's return minus its constant position's)? They show only *mean* timing. A rule that earns its timing value by holding less in volatile weeks, as volatility targeting does and as the M3 risk forecasts are meant to, has little active return. A long/flat rule whose switching adds as much variance as its timing earns can still have a good one: on synthetic markets DSR on active returns passed such a rule in 54.5% of markets, against 0.5% for SPA on its gains.
    - *Why DSR isn't a gate on the gains either:* DSR ≥ 0.95 needs the selected Sharpe ratio to beat the expected maximum of N null trials by 1.645 standard errors. With 20 independent trials that is a t-statistic of about 3.5, and more on the gains, whose squared-return terms give them very fat tails. SPA needs the 95th percentile of the bootstrapped maximum: about 2.8 for 20 independent trials, and less when some are clearly worse than the benchmark. On 20 synthetic assets DSR on the gains found a graded IC 0.05 rule in 0% of markets, SPA in 77% (§7.7).
    - Both DSRs are still reported for the selected strategy, with the trial count from the registry.
+6. **Pre-registration v1 frozen** (2026-12-15, [docs/PREREGISTRATION.md](docs/PREREGISTRATION.md)). Tier A models (ridge, LightGBM and HAR, 26 strategies plus the 7 timing baselines) are fitted on U1. CPCV picks one strategy; it must pass D1–D6 on development and then H-a to H-d on two holdouts: U1 after 2021 and U4, the other developed markets. Tier B waits for U2 and its own amendment.
 
 ---
 
