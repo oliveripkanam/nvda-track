@@ -389,3 +389,47 @@ Each amendment is dated, gives its reason, and says whether any affected result 
 **Proof of timing.**
 - `PREREGISTRATION.md.ots` stamps v1 as committed in e9935c4 (SHA-256 `e67cfebef6431675066afafa61f22e5d550c07563d8c90a66a64135d6bf916b9`).
 - This amended text is stamped in `PREREGISTRATION.amendment-1.ots`. Check it with `ots verify -f PREREGISTRATION.md PREREGISTRATION.amendment-1.ots`.
+
+### Amendment 2 (2026-12-15): how the holdouts are scored and routed, fixed before any model was fitted
+
+**Reason.** Writing the holdout runner (`nvtrack.holdout`) raised questions that §2.2 and §8.2–§8.4 don't answer. They are settled here, before the development run and before any holdout data are read. Nothing above changes.
+
+**What had been seen.** The same as for amendment 1. A first development run was stopped before it produced any result, so no forecast, skill or timing value had been seen. No holdout return, feature, label or forecast had been computed. For U4, only its dates and its T-bill column had been read.
+
+1. **The data.** The holdout runner uses the files the development run downloaded. They are kept in GitHub's Actions cache, and must match the digests in `docs/results/data_snapshot.json`.
+   - It never downloads again. The Ken French library revises old values (§13), so new files could change the development results. If the files are gone, opening the holdouts needs another amendment.
+   - Each universe ends where the monthly T-bill file ends.
+2. **The weeks.**
+   - H1: U1's weeks whose holding period ends after 2021-12-31. The first is the period decided on 2021-12-23; the last is the last complete period.
+   - H2: all of U4's weeks.
+   - NVDA after 2021: its weeks ending after 2021-12-31.
+3. **Forecasts.**
+   - One walk-forward runs over U1's whole history, on §7.1's rules from its first date. Its fits up to 2021 are the development fits (item 6 checks this). Its later fits use everything known by their dates.
+   - U4's and NVDA's rows are forecast by the U1 models of the latest refit at their date. This holds for the mean models and the displayed probabilities alike; the probabilities' reference is that refit's training base rate.
+   - U4 and NVDA each fit `har` in their own walk-forward, on their own rows.
+4. **Positions.** §6 runs over each asset's whole history, so in H1 the normal and the hysteresis carry on from development.
+5. **Scoring.**
+   - Each holdout is scored on its own weeks. The timing value, the constant position's average exposure and H-c use only those weeks.
+   - The 26 strategies and the 8 baselines are scored on the holdout's common asset-weeks.
+   - As `nvtrack.backtest` does at the start of any run of weeks, each asset enters a holdout at its first exposure, free of cost.
+6. **Development is reproduced first.** Before scoring any holdout week, the runner scores the development weeks again from the whole-history walk-forward, for U1 and for NVDA. Every timing value must match `docs/results/development.json` to within 1e-9, or the runner stops.
+7. **H-d, pooled.**
+   - Skill = 1 − Σ (y − forecast)² / Σ (y − reference)², over all rows of H1 and H2 that have the label and both forecasts. H1's rows are U1's rows decided from 2021-12-23 on.
+   - The mean model is compared with the training mean on `y_sr`. `har` is compared with log σ²_63 on log `y_rv`, as in D5.
+8. **Displayed probabilities.**
+   - Skill is measured on H1 and on H2 separately, at the penalty chosen in development: 1 − mean log-loss / the reference's mean log-loss, over the holdout's rows that have the label.
+   - A probability is shown as calibrated only if it passed §8.3's development checks and its skill is positive on both holdouts.
+9. **Route 2.**
+   - A baseline's D1: its timing value is above 0, D1's SPA p is below 0.05, and StepM includes it. Its D3 is the same as the selected strategy's.
+   - D4, H-a and H-b are judged against its constant position. That means a timing value above 0 under 2× costs, with lag 2, on H1 and on H2.
+   - H-c is unchanged: against buy-and-hold, the plan's drawdown guardrail (PLAN.md §13, decision 1).
+   - "The simplest baseline" is the first that passes in this order: `sma_200`, `sma_10_months`, `tsmom_12_1`, `trailing_stop_15`, `trailing_stop_25`, `trailing_stop_35`, `vol_target`. This is the order `nvtrack.baselines` lists them in, fixed in phase 3. Rules on one moving average come first, then a return comparison, then stops, which carry state. Last comes the only rule whose exposure varies continuously.
+10. **The record.**
+    - For each of the 34 trials on H1, H2 and NVDA after 2021, the runner records in the trial registry (family `holdout`):
+      - the timing value;
+      - the weeks scored;
+      - the drawdown gap.
+    - The routing decision is recorded as one more entry.
+    - A rerun that finds an entry must reproduce its numbers to within 1e-9, or it stops.
+
+**Proof of timing.** This amended text is committed before the development run. Its OpenTimestamps proof, `PREREGISTRATION.amendment-2.ots`, is made by GitHub Actions (the `stamp` step of the `research` workflow).

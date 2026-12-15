@@ -3,15 +3,20 @@ name: research
 # Heavy research runs on GitHub's servers, started by hand:
 #
 #   gh workflow run research.yml -f step=development
+#   gh workflow run research.yml -f step=stamp -f label=amendment-2
+#   gh workflow run research.yml -f step=upgrade-stamps
 #
-# The job downloads the public data itself (the repository holds no data), runs the step and
-# commits only its reports, the trial registry and the data's digests to main. The data stay
-# in the Actions cache, which only this repository's workflows can read, so the holdout run
-# can use exactly the same files.
+# development: downloads the public data itself (the repository holds no data), runs the step
+# and commits only its reports, the trial registry and the data's digests to main. The data
+# stay in the Actions cache, which only this repository's workflows can read, so the holdout
+# run can use exactly the same files. FRED refuses its keyless download from GitHub's
+# servers, so this needs the repository secret FRED_API_KEY: a free key from
+# https://fredaccount.stlouisfed.org/apikeys. Only the download step sees it, and GitHub
+# masks it in the logs.
 #
-# FRED refuses its keyless download from GitHub's servers, so the job needs the repository
-# secret FRED_API_KEY: a free key from https://fredaccount.stlouisfed.org/apikeys. Only the
-# download step sees it, and GitHub masks it in the logs.
+# stamp: timestamps docs/PREREGISTRATION.md as it stands with OpenTimestamps, as
+# docs/PREREGISTRATION.<label>.ots. upgrade-stamps: once Bitcoin has confirmed them, adds the
+# block attestations to every proof in docs/.
 
 on:
   workflow_dispatch:
@@ -21,7 +26,13 @@ on:
         type: choice
         options:
           - development
+          - stamp
+          - upgrade-stamps
         default: development
+      label:
+        description: "stamp: the proof's label, e.g. amendment-2"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -99,6 +110,99 @@ jobs:
             -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
           # main may have moved during the run: replay this commit on top (these files are
           # written only by this workflow, so the replay can't conflict unless they were edited)
+          for attempt in 1 2 3; do
+            git pull --rebase origin main || { git rebase --abort; exit 1; }
+            git push origin HEAD:main && exit 0
+            sleep 20
+          done
+          exit 1
+
+  stamp:
+    if: inputs.step == 'stamp'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # to commit the proof
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Install the OpenTimestamps client
+        run: pip install "opentimestamps-client==0.8.0"
+      - name: Stamp the pre-registration
+        env:
+          LABEL: ${{ inputs.label }}
+        run: |
+          if [[ ! "$LABEL" =~ ^amendment-[0-9]+$ ]]; then
+            echo "::error::label must look like amendment-2"
+            exit 1
+          fi
+          proof="docs/PREREGISTRATION.${LABEL}.ots"
+          if [[ -e "$proof" ]]; then
+            echo "::error::$proof already exists"
+            exit 1
+          fi
+          # ots names its proof after the file, and PREREGISTRATION.md.ots is taken (v1)
+          mkdir -p "$RUNNER_TEMP/stamp"
+          cp docs/PREREGISTRATION.md "$RUNNER_TEMP/stamp/PREREGISTRATION.md"
+          ots stamp "$RUNNER_TEMP/stamp/PREREGISTRATION.md"
+          mv "$RUNNER_TEMP/stamp/PREREGISTRATION.md.ots" "$proof"
+          sha256sum docs/PREREGISTRATION.md
+          ots info "$proof"
+          echo "PROOF=$proof" >> "$GITHUB_ENV"
+      - name: Commit the proof
+        env:
+          LABEL: ${{ inputs.label }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add "$PROOF"
+          git commit \
+            -m "Timestamp the pre-registration with its ${LABEL} text" \
+            -m "Made by the research workflow, run ${GITHUB_RUN_ID}, at ${GITHUB_SHA::7}." \
+            -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+          for attempt in 1 2 3; do
+            git pull --rebase origin main || { git rebase --abort; exit 1; }
+            git push origin HEAD:main && exit 0
+            sleep 20
+          done
+          exit 1
+
+  upgrade-stamps:
+    if: inputs.step == 'upgrade-stamps'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # to commit the upgraded proofs
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Install the OpenTimestamps client
+        run: pip install "opentimestamps-client==0.8.0"
+      - name: Add Bitcoin's attestations
+        run: |
+          for proof in docs/*.ots; do
+            # exits non-zero while a proof is still waiting for its block
+            ots upgrade "$proof" || echo "$proof: not complete yet"
+            ots info "$proof" | grep -E "Bitcoin|Pending" || true
+          done
+          rm -f docs/*.ots.bak
+      - name: Commit the upgraded proofs
+        run: |
+          git add docs/*.ots
+          if git diff --cached --quiet; then
+            echo "nothing to upgrade yet"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git commit \
+            -m "Add Bitcoin attestations to the OpenTimestamps proofs" \
+            -m "Made by the research workflow, run ${GITHUB_RUN_ID}." \
+            -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
           for attempt in 1 2 3; do
             git pull --rebase origin main || { git rebase --abort; exit 1; }
             git push origin HEAD:main && exit 0
