@@ -1,0 +1,874 @@
+{
+  "allowed_sets": [
+    "P"
+  ],
+  "commit": "36b9dbf3321a50d27d047436ef7cd9555b448a8b",
+  "cpcv_median_timing_values": {
+    "buy_and_hold": 0.0,
+    "ens-P+har": 0.00256070201048277,
+    "ens-PK+har": -0.007425695249954358,
+    "ens-PKM+har": -0.00620089022506055,
+    "lgbm-4x100-P+har": -0.004114683993131422,
+    "lgbm-4x100-PK+har": -0.019138910805750017,
+    "lgbm-4x100-PKM+har": -0.014365257438218829,
+    "lgbm-4x300-P+har": -0.00996962723911048,
+    "lgbm-4x300-PK+har": -0.025158284138102047,
+    "lgbm-4x300-PKM+har": -0.019113226478301392,
+    "lgbm-8x100-P+har": -0.006113558990981828,
+    "lgbm-8x100-PK+har": -0.021853597521951585,
+    "lgbm-8x100-PKM+har": -0.013574893786259716,
+    "lgbm-8x300-P+har": -0.01066377809099179,
+    "lgbm-8x300-PK+har": -0.026603304557134624,
+    "lgbm-8x300-PKM+har": -0.019132089142440842,
+    "ridge-0.1-P+har": -0.0012586952398424421,
+    "ridge-0.1-PK+har": -0.009673892176149858,
+    "ridge-0.1-PKM+har": -0.013921887117385255,
+    "ridge-1-P+har": 0.004318402571596065,
+    "ridge-1-PK+har": -0.0031716482518454317,
+    "ridge-1-PKM+har": -0.003440254637278316,
+    "ridge-10-P+har": 0.00798381081920369,
+    "ridge-10-PK+har": 0.006851539409600463,
+    "ridge-10-PKM+har": 0.007027022251222974,
+    "sma_10_months": 0.007707597865280958,
+    "sma_200": 0.007345597892752012,
+    "trailing_stop_15": 0.003410968469424797,
+    "trailing_stop_25": -0.0004074221174824645,
+    "trailing_stop_35": 0.003417786225574676,
+    "tsmom_12_1": -0.0018669349380462817,
+    "vol_target": 0.01114553134413234,
+    "zero+har": 0.006316839305488814,
+    "zero+naive": 0.008170210157262311
+  },
+  "criteria": {
+    "D1": false,
+    "D2": false,
+    "D3": true,
+    "D4": false,
+    "D5": true,
+    "D6": true
+  },
+  "development_end": "2021-12-31",
+  "development_pass": false,
+  "display": {
+    "y_dd": {
+      "development_pass": true,
+      "lambda": 0.001
+    },
+    "y_up": {
+      "development_pass": false,
+      "lambda": 0.1
+    }
+  },
+  "ens_parts": {
+    "P": [
+      "ridge-10-P+har",
+      "lgbm-4x100-P+har"
+    ],
+    "PK": [
+      "ridge-10-PK+har",
+      "lgbm-4x100-PK+har"
+    ],
+    "PKM": [
+      "ridge-10-PKM+har",
+      "lgbm-8x100-PKM+har"
+    ]
+  },
+  "environment": "GitHub Actions run 49630925605 (commit 36b9dbf, 2 CPUs)",
+  "family_tests": {
+    "PK vs P": {
+      "p": 0.6530327863734309,
+      "t": -0.3935213920632989
+    },
+    "PKM vs PK": {
+      "p": 0.025834879572749155,
+      "t": 1.9458749793003538
+    }
+  },
+  "format": 1,
+  "nvda_timing_values": {
+    "buy_and_hold": 0.0,
+    "ens-P+har": 0.019580526917680495,
+    "ens-PK+har": 0.0016176714529529332,
+    "ens-PKM+har": -0.06200106159112757,
+    "lgbm-4x100-P+har": 0.04196328419332465,
+    "lgbm-4x100-PK+har": -0.059613061633767186,
+    "lgbm-4x100-PKM+har": -0.10857606564267329,
+    "lgbm-4x300-P+har": 0.04914866137233807,
+    "lgbm-4x300-PK+har": -0.08032651675299787,
+    "lgbm-4x300-PKM+har": -0.12543772878945592,
+    "lgbm-8x100-P+har": 0.04342712063287346,
+    "lgbm-8x100-PK+har": -0.02610578348138816,
+    "lgbm-8x100-PKM+har": -0.12323005035560784,
+    "lgbm-8x300-P+har": 0.05364369755816369,
+    "lgbm-8x300-PK+har": -0.05519896446442708,
+    "lgbm-8x300-PKM+har": -0.15644642171180279,
+    "ridge-0.1-P+har": 0.04060322162490603,
+    "ridge-0.1-PK+har": -0.010583774325968716,
+    "ridge-0.1-PKM+har": 0.0028688384336223514,
+    "ridge-1-P+har": 0.026017340738004067,
+    "ridge-1-PK+har": 0.01865417239097287,
+    "ridge-1-PKM+har": -0.005412913805533262,
+    "ridge-10-P+har": 0.01007724565841817,
+    "ridge-10-PK+har": 0.012267155364021606,
+    "ridge-10-PKM+har": 0.007179685525696873,
+    "sma_10_months": 0.05217380068755779,
+    "sma_200": 0.06685853366175103,
+    "trailing_stop_15": -0.02303228436158309,
+    "trailing_stop_25": -0.025204628752974145,
+    "trailing_stop_35": 0.030592836322742484,
+    "tsmom_12_1": -0.08530806639338145,
+    "vol_target": -0.005134428300368322,
+    "zero+har": 0.002821669951168393,
+    "zero+naive": -0.01027082453068979
+  },
+  "reps": 2000,
+  "rows": 228473,
+  "seed": 20261215,
+  "selected": "zero+naive",
+  "strategies": {
+    "ens-P+har": {
+      "decision": {
+        "hysteresis": "two consecutive targets",
+        "min_normal": 52,
+        "steps": 4
+      },
+      "mean": {
+        "features": "P",
+        "kind": "ens",
+        "parts": [
+          "ridge-10-P",
+          "lgbm-4x100-P"
+        ]
+      },
+      "variance": "har"
+    },
+    "ens-PK+har": {
+      "decision": {
+        "hysteresis": "two consecutive targets",
+        "min_normal": 52,
+        "steps": 4
+      },
+      "mean": {
+        "features": "PK",
+        "kind": "ens",
+        "parts": [
+          "ridge-10-PK",
+          "lgbm-4x100-PK"
+        ]
+      },
+      "variance": "har"
+    },
+    "ens-PKM+har": {
+      "decision": {
+        "hysteresis": "two consecutive targets",
+        "min_normal": 52,
+        "steps": 4
+      },
+      "mean": {
+        "features": "PKM",
+        "kind": "ens",
+        "parts": [
+          "ridge-10-PKM",
+          "lgbm-8x100-PKM"
+        ]
+      },
+      "variance": "har"
+    },
+    "lgbm-4x100-P+har": {
+      "decision": {
+        "hysteresis": "two consecutive targets",
+        "min_normal": 52,
+        "steps": 4
+      },
+      "mean": {
+        "bagging_fraction": 0.5,
+        "bagging_freq": 1,
+        "deterministic": true,
+        "feature_fraction": 0.7,
+        "features": "P",
+        "force_col_wise": true,
+        "kind": "lgbm",
+        "lambda_l2": 10.0,
+        "learning_rate": 0.05,
+        "max_depth": 3,
+        "min_data_in_leaf": "max(200, 1% of training rows)",
+        "n_estimators": 100,
+        "num_leaves": 4,
+        "num_threads": 1,
+        "objective": "regression",
+        "seed": 20261215,
+        "verbose": -1
+      },
+      "variance": "har"
+    },
+    "lgbm-4x100-PK+har": {
+      "decision": {
+        "hysteresis": "two consecutive targets",
+        "min_normal": 52,
+        "steps": 4
+      },
+      "mean": {
+        "bagging_fraction": 0.5,
+        "bagging_freq": 1,
+        "deterministic": true,
+        "feature_fraction": 0.7,
+        "features": "PK",
+        "force_col_wise": true,
+        "kind": "lgbm",
+        "lambda_l2": 10.0,
+        "learning_rate": 0.05,
+        "max_depth": 3,
+        "min_data_in_leaf": "max(200, 1% of training rows)",
+        "n_estimators": 100,
+        "num_leaves": 4,
+        "num_threads": 1,
+        "objective": "regression",
+        "seed": 20261215,
+        "verbose": -1
+      },
+      "variance": "har"
+    },
+    "lgbm-4x100-PKM+har": {
+      "decision": {
+        "hysteresis": "two consecutive targets",
+        "min_normal": 52,
+        "steps": 4
+      },
+      "mean": {
+        "bagging_fraction": 0.5,
+        "bagging_freq": 1,
+        "deterministic": true,
+        "feature_fraction": 0.7,
+        "features": "PKM",
+        "force_col_wise": true,
+        "kind": "lgbm",
+        "lambda_l2": 10.0,
+        "learning_rate": 0.05,
+        "max_depth": 3,
+        "min_data_in_leaf": "max(200, 1% of training rows)",
+        "n_estimators": 100,
+        "num_leaves": 4,
+        "num_threads": 1,
+        "objective": "regression",
+        "seed": 20261215,
+        "verbose": -1
+      },
+      "variance": "har"
+    },
+    "lgbm-4x300-P+har": {
+      "decision": {
+        "hysteresis": "two consecutive targets",
+        "min_normal": 52,
+        "steps": 4
+      },
+      "mean": {
+        "bagging_fraction": 0.5,
+        "bagging_freq": 1,
+        "deterministic": true,
+        "feature_fraction": 0.7,
+        "features": "P",
+        "force_col_wise": true,
+        "kind": "lgbm",
+        "lambda_l2": 10.0,
+        "learning_rate": 0.05,
+        "max_depth": 3,
+        "min_data_in_leaf": "max(200, 1% of training rows)",
+        "n_estimators": 300,
+        "num_leaves": 4,
+        "num_threads": 1,
+        "objective": "regression",
+        "seed": 20261215,
+        "verbose": -1
+      },
+      "variance": "har"
+    },
+    "lgbm-4x300-PK+har": {
+      "decision": {
+        "hysteresis": "two consecutive targets",
+        "min_normal": 52,
+        "steps": 4
+      },
+      "mean": {
+        "bagging_fraction": 0.5,
+        "bagging_freq": 1,
+        "deterministic": true,
+        "feature_fraction": 0.7,
+        "features": "PK",
+        "force_col_wise": true,
+        "kind": "lgbm",
+        "lambda_l2": 10.0,
+        "learning_rate": 0.05,
+        "max_depth": 3,
+        "min_data_in_leaf": "max(200, 1% of training rows)",
+        "n_estimators": 300,
+        "num_leaves": 4,
+        "num_threads": 1,
+        "objective": "regression",
+        "seed": 20261215,
+        "verbose": -1
+      },
+      "variance": "har"
+    },
+    "lgbm-4x300-PKM+har": {
+      "decision": {
+        "hysteresis": "two consecutive targets",
+        "min_normal": 52,
+        "steps": 4
+      },
+      "mean": {
+        "bagging_fraction": 0.5,
+        "bagging_freq": 1,
+        "deterministic": true,
+        "feature_fraction": 0.7,
+        "features": "PKM",
+        "force_col_wise": true,
+        "kind": "lgbm",
+        "lambda_l2": 10.0,
+        "learning_rate": 0.05,
+        "max_depth": 3,
+        "min_data_in_leaf": "max(200, 1% of training rows)",
+        "n_estimators": 300,
+        "num_leaves": 4,
+        "num_threads": 1,
+        "objective": "regression",
+        "seed": 20261215,
+        "verbose": -1
+      },
+      "variance": "har"
+    },
+    "lgbm-8x100-P+har": {
+      "decision": {
+        "hysteresis": "two consecutive targets",
+        "min_normal": 52,
+        "steps": 4
+      },
+      "mean": {
+        "bagging_fraction": 0.5,
+        "bagging_freq": 1,
+        "deterministic": true,
+        "feature_fraction": 0.7,
+        "features": "P",
+        "force_col_wise": true,
+        "kind": "lgbm",
+        "lambda_l2": 10.0,
+        "learning_rate": 0.05,
+        "max_depth": 3,
+        "min_data_in_leaf": "max(200, 1% of training rows)",
+        "n_estimators": 100,
+        "num_leaves": 8,
+        "num_threads": 1,
+        "objective": "regression",
+        "seed": 20261215,
+        "verbose": -1
+      },
+      "variance": "har"
+    },
+    "lgbm-8x100-PK+har": {
+      "decision": {
+        "hysteresis": "two consecutive targets",
+        "min_normal": 52,
+        "steps": 4
+      },
+      "mean": {
+        "bagging_fraction": 0.5,
+        "bagging_freq": 1,
+        "deterministic": true,
+        "feature_fraction": 0.7,
+        "features": "PK",
+        "force_col_wise": true,
+        "kind": "lgbm",
+        "lambda_l2": 10.0,
+        "learning_rate": 0.05,
+        "max_depth": 3,
+        "min_data_in_leaf": "max(200, 1% of training rows)",
+        "n_estimators": 100,
+        "num_leaves": 8,
+        "num_threads": 1,
+        "objective": "regression",
+        "seed": 20261215,
+        "verbose": -1
+      },
+      "variance": "har"
+    },
+    "lgbm-8x100-PKM+har": {
+      "decision": {
+        "hysteresis": "two consecutive targets",
+        "min_normal": 52,
+        "steps": 4
+      },
+      "mean": {
+        "bagging_fraction": 0.5,
+        "bagging_freq": 1,
+        "deterministic": true,
+        "feature_fraction": 0.7,
+        "features": "PKM",
+        "force_col_wise": true,
+        "kind": "lgbm",
+        "lambda_l2": 10.0,
+        "learning_rate": 0.05,
+        "max_depth": 3,
+        "min_data_in_leaf": "max(200, 1% of training rows)",
+        "n_estimators": 100,
+        "num_leaves": 8,
+        "num_threads": 1,
+        "objective": "regression",
+        "seed": 20261215,
+        "verbose": -1
+      },
+      "variance": "har"
+    },
+    "lgbm-8x300-P+har": {
+      "decision": {
+        "hysteresis": "two consecutive targets",
+        "min_normal": 52,
+        "steps": 4
+      },
+      "mean": {
+        "bagging_fraction": 0.5,
+        "bagging_freq": 1,
+        "deterministic": true,
+        "feature_fraction": 0.7,
+        "features": "P",
+        "force_col_wise": true,
+        "kind": "lgbm",
+        "lambda_l2": 10.0,
+        "learning_rate": 0.05,
+        "max_depth": 3,
+        "min_data_in_leaf": "max(200, 1% of training rows)",
+        "n_estimators": 300,
+        "num_leaves": 8,
+        "num_threads": 1,
+        "objective": "regression",
+        "seed": 20261215,
+        "verbose": -1
+      },
+      "variance": "har"
+    },
+    "lgbm-8x300-PK+har": {
+      "decision": {
+        "hysteresis": "two consecutive targets",
+        "min_normal": 52,
+        "steps": 4
+      },
+      "mean": {
+        "bagging_fraction": 0.5,
+        "bagging_freq": 1,
+        "deterministic": true,
+        "feature_fraction": 0.7,
+        "features": "PK",
+        "force_col_wise": true,
+        "kind": "lgbm",
+        "lambda_l2": 10.0,
+        "learning_rate": 0.05,
+        "max_depth": 3,
+        "min_data_in_leaf": "max(200, 1% of training rows)",
+        "n_estimators": 300,
+        "num_leaves": 8,
+        "num_threads": 1,
+        "objective": "regression",
+        "seed": 20261215,
+        "verbose": -1
+      },
+      "variance": "har"
+    },
+    "lgbm-8x300-PKM+har": {
+      "decision": {
+        "hysteresis": "two consecutive targets",
+        "min_normal": 52,
+        "steps": 4
+      },
+      "mean": {
+        "bagging_fraction": 0.5,
+        "bagging_freq": 1,
+        "deterministic": true,
+        "feature_fraction": 0.7,
+        "features": "PKM",
+        "force_col_wise": true,
+        "kind": "lgbm",
+        "lambda_l2": 10.0,
+        "learning_rate": 0.05,
+        "max_depth": 3,
+        "min_data_in_leaf": "max(200, 1% of training rows)",
+        "n_estimators": 300,
+        "num_leaves": 8,
+        "num_threads": 1,
+        "objective": "regression",
+        "seed": 20261215,
+        "verbose": -1
+      },
+      "variance": "har"
+    },
+    "ridge-0.1-P+har": {
+      "decision": {
+        "hysteresis": "two consecutive targets",
+        "min_normal": 52,
+        "steps": 4
+      },
+      "mean": {
+        "features": "P",
+        "kind": "ridge",
+        "lambda": 0.1
+      },
+      "variance": "har"
+    },
+    "ridge-0.1-PK+har": {
+      "decision": {
+        "hysteresis": "two consecutive targets",
+        "min_normal": 52,
+        "steps": 4
+      },
+      "mean": {
+        "features": "PK",
+        "kind": "ridge",
+        "lambda": 0.1
+      },
+      "variance": "har"
+    },
+    "ridge-0.1-PKM+har": {
+      "decision": {
+        "hysteresis": "two consecutive targets",
+        "min_normal": 52,
+        "steps": 4
+      },
+      "mean": {
+        "features": "PKM",
+        "kind": "ridge",
+        "lambda": 0.1
+      },
+      "variance": "har"
+    },
+    "ridge-1-P+har": {
+      "decision": {
+        "hysteresis": "two consecutive targets",
+        "min_normal": 52,
+        "steps": 4
+      },
+      "mean": {
+        "features": "P",
+        "kind": "ridge",
+        "lambda": 1.0
+      },
+      "variance": "har"
+    },
+    "ridge-1-PK+har": {
+      "decision": {
+        "hysteresis": "two consecutive targets",
+        "min_normal": 52,
+        "steps": 4
+      },
+      "mean": {
+        "features": "PK",
+        "kind": "ridge",
+        "lambda": 1.0
+      },
+      "variance": "har"
+    },
+    "ridge-1-PKM+har": {
+      "decision": {
+        "hysteresis": "two consecutive targets",
+        "min_normal": 52,
+        "steps": 4
+      },
+      "mean": {
+        "features": "PKM",
+        "kind": "ridge",
+        "lambda": 1.0
+      },
+      "variance": "har"
+    },
+    "ridge-10-P+har": {
+      "decision": {
+        "hysteresis": "two consecutive targets",
+        "min_normal": 52,
+        "steps": 4
+      },
+      "mean": {
+        "features": "P",
+        "kind": "ridge",
+        "lambda": 10.0
+      },
+      "variance": "har"
+    },
+    "ridge-10-PK+har": {
+      "decision": {
+        "hysteresis": "two consecutive targets",
+        "min_normal": 52,
+        "steps": 4
+      },
+      "mean": {
+        "features": "PK",
+        "kind": "ridge",
+        "lambda": 10.0
+      },
+      "variance": "har"
+    },
+    "ridge-10-PKM+har": {
+      "decision": {
+        "hysteresis": "two consecutive targets",
+        "min_normal": 52,
+        "steps": 4
+      },
+      "mean": {
+        "features": "PKM",
+        "kind": "ridge",
+        "lambda": 10.0
+      },
+      "variance": "har"
+    },
+    "zero+har": {
+      "decision": {
+        "hysteresis": "two consecutive targets",
+        "min_normal": 52,
+        "steps": 4
+      },
+      "mean": {
+        "features": "",
+        "kind": "zero"
+      },
+      "variance": "har"
+    },
+    "zero+naive": {
+      "decision": {
+        "hysteresis": "two consecutive targets",
+        "min_normal": 52,
+        "steps": 4
+      },
+      "mean": {
+        "features": "",
+        "kind": "zero"
+      },
+      "variance": "naive"
+    }
+  },
+  "stress_timing_values": {
+    "costs x2": {
+      "buy_and_hold": 0.0,
+      "ens-P+har": 0.004811591700036591,
+      "ens-PK+har": 0.0002897570441261538,
+      "ens-PKM+har": -0.004340966629778193,
+      "lgbm-4x100-P+har": -0.002983410773920718,
+      "lgbm-4x100-PK+har": -0.01401481068465334,
+      "lgbm-4x100-PKM+har": -0.015873521654048615,
+      "lgbm-4x300-P+har": -0.006737354210004882,
+      "lgbm-4x300-PK+har": -0.018399405452189335,
+      "lgbm-4x300-PKM+har": -0.017050671048816548,
+      "lgbm-8x100-P+har": -0.003612653349464485,
+      "lgbm-8x100-PK+har": -0.014818679062013477,
+      "lgbm-8x100-PKM+har": -0.01616773907303362,
+      "lgbm-8x300-P+har": -0.007479705542741287,
+      "lgbm-8x300-PK+har": -0.01675555740461424,
+      "lgbm-8x300-PKM+har": -0.016984418709580094,
+      "ridge-0.1-P+har": -0.0015383905168268987,
+      "ridge-0.1-PK+har": -0.006299187723719335,
+      "ridge-0.1-PKM+har": -0.007581778336097016,
+      "ridge-1-P+har": 0.002760797933583557,
+      "ridge-1-PK+har": -0.00019798374488287868,
+      "ridge-1-PKM+har": 0.0007221746434198747,
+      "ridge-10-P+har": 0.0075046493628457035,
+      "ridge-10-PK+har": 0.006183541946547659,
+      "ridge-10-PKM+har": 0.007075929923513062,
+      "sma_10_months": 0.00048446169613949164,
+      "sma_200": 3.114437871676843e-05,
+      "trailing_stop_15": -0.00019012075481400658,
+      "trailing_stop_25": -0.003938598310539169,
+      "trailing_stop_35": 0.0008033470847263329,
+      "tsmom_12_1": -0.007158601270096542,
+      "vol_target": 0.007101073069601078,
+      "zero+har": 0.007289201123313011,
+      "zero+naive": 0.0074630930145436454
+    },
+    "costs x5": {
+      "buy_and_hold": 0.0,
+      "ens-P+har": 0.0015413631219165565,
+      "ens-PK+har": -0.0049010988650245065,
+      "ens-PKM+har": -0.010469126960902901,
+      "lgbm-4x100-P+har": -0.008122963950788892,
+      "lgbm-4x100-PK+har": -0.022605899832949146,
+      "lgbm-4x100-PKM+har": -0.02327640563237883,
+      "lgbm-4x300-P+har": -0.0140735212645707,
+      "lgbm-4x300-PK+har": -0.029651491750527035,
+      "lgbm-4x300-PKM+har": -0.025855640019219014,
+      "lgbm-8x100-P+har": -0.009577685449594739,
+      "lgbm-8x100-PK+har": -0.024740147437469356,
+      "lgbm-8x100-PKM+har": -0.024341033575955184,
+      "lgbm-8x300-P+har": -0.01563997583490808,
+      "lgbm-8x300-PK+har": -0.029271474813626536,
+      "lgbm-8x300-PKM+har": -0.026654411372206737,
+      "ridge-0.1-P+har": -0.006310005936620523,
+      "ridge-0.1-PK+har": -0.013906814404308413,
+      "ridge-0.1-PKM+har": -0.014496280568753343,
+      "ridge-1-P+har": -0.001027144625606225,
+      "ridge-1-PK+har": -0.005148028890722909,
+      "ridge-1-PKM+har": -0.004090478532152719,
+      "ridge-10-P+har": 0.005237054324340238,
+      "ridge-10-PK+har": 0.003936426153837772,
+      "ridge-10-PKM+har": 0.004776046936172286,
+      "sma_10_months": -0.009078612308111706,
+      "sma_200": -0.010155113536309686,
+      "trailing_stop_15": -0.004485995943568092,
+      "trailing_stop_25": -0.005793530289151815,
+      "trailing_stop_35": -0.00010568094234884203,
+      "tsmom_12_1": -0.015112034893819902,
+      "vol_target": 0.001493036883634541,
+      "zero+har": 0.005418745537187819,
+      "zero+naive": 0.005891163557352527
+    },
+    "gamma 1": {
+      "buy_and_hold": 0.0,
+      "ens-P+har": -0.004671547059586429,
+      "ens-PK+har": -0.005890226182306256,
+      "ens-PKM+har": -0.004447340842529475,
+      "lgbm-4x100-P+har": -0.006100494219403763,
+      "lgbm-4x100-PK+har": -0.01049123069282117,
+      "lgbm-4x100-PKM+har": -0.007874520552811166,
+      "lgbm-4x300-P+har": -0.006414642713328254,
+      "lgbm-4x300-PK+har": -0.010901091138821555,
+      "lgbm-4x300-PKM+har": -0.00560946583522967,
+      "lgbm-8x100-P+har": -0.005396612554387296,
+      "lgbm-8x100-PK+har": -0.009612136313005103,
+      "lgbm-8x100-PKM+har": -0.007566264640139093,
+      "lgbm-8x300-P+har": -0.005944578077018124,
+      "lgbm-8x300-PK+har": -0.007452583964656722,
+      "lgbm-8x300-PKM+har": -0.004333211644202306,
+      "ridge-0.1-P+har": -0.006613172664013192,
+      "ridge-0.1-PK+har": -0.006343684831109487,
+      "ridge-0.1-PKM+har": -0.003453174231396215,
+      "ridge-1-P+har": -0.0057791547507835914,
+      "ridge-1-PK+har": -0.006079941462463296,
+      "ridge-1-PKM+har": -0.0029724450872161213,
+      "ridge-10-P+har": -0.004890515556185391,
+      "ridge-10-PK+har": -0.006077464831663259,
+      "ridge-10-PKM+har": -0.004995199476893494,
+      "sma_10_months": 0.006506712891096881,
+      "sma_200": 0.006286289853418889,
+      "trailing_stop_15": 0.0029929051041750806,
+      "trailing_stop_25": -0.00404337873461001,
+      "trailing_stop_35": -0.0021139620615806634,
+      "tsmom_12_1": 0.002825655675854524,
+      "vol_target": -0.0036395167906606634,
+      "zero+har": -0.004349469645937612,
+      "zero+naive": -0.0038158818203739894
+    },
+    "gamma 5": {
+      "buy_and_hold": 0.0,
+      "ens-P+har": 0.01646985930828411,
+      "ens-PK+har": 0.009921659051492298,
+      "ens-PKM+har": -0.00016108309963244657,
+      "lgbm-4x100-P+har": 0.0035508152499315855,
+      "lgbm-4x100-PK+har": -0.0118285230246865,
+      "lgbm-4x100-PKM+har": -0.01895423543570743,
+      "lgbm-4x300-P+har": -0.0021845548990054873,
+      "lgbm-4x300-PK+har": -0.018423995476741707,
+      "lgbm-4x300-PKM+har": -0.022646085254318403,
+      "lgbm-8x100-P+har": 0.002136678138751595,
+      "lgbm-8x100-PK+har": -0.013432932198475904,
+      "lgbm-8x100-PKM+har": -0.01934040137080105,
+      "lgbm-8x300-P+har": -0.0035928647550269744,
+      "lgbm-8x300-PK+har": -0.017747431638732318,
+      "lgbm-8x300-PKM+har": -0.023216674370071508,
+      "ridge-0.1-P+har": 0.0067095645575222075,
+      "ridge-0.1-PK+har": -0.0011990607802268172,
+      "ridge-0.1-PKM+har": -0.007117134680032398,
+      "ridge-1-P+har": 0.013820651034580831,
+      "ridge-1-PK+har": 0.008975972446132945,
+      "ridge-1-PKM+har": 0.007616947306961407,
+      "ridge-10-P+har": 0.021409039192451008,
+      "ridge-10-PK+har": 0.01994004555412325,
+      "ridge-10-PKM+har": 0.020677660311789418,
+      "sma_10_months": 0.0008020683822880974,
+      "sma_200": 0.0005291442674481321,
+      "trailing_stop_15": -0.0005258008057614766,
+      "trailing_stop_25": -0.002604504337619115,
+      "trailing_stop_35": 0.0043230360423445035,
+      "tsmom_12_1": -0.011870446649637297,
+      "vol_target": 0.021577771709639725,
+      "zero+har": 0.020173035410290314,
+      "zero+naive": 0.0197885378106745
+    },
+    "lag 2": {
+      "buy_and_hold": 0.0,
+      "ens-P+har": 0.0061359467304307755,
+      "ens-PK+har": 0.0020711360518610683,
+      "ens-PKM+har": -0.002583529252169283,
+      "lgbm-4x100-P+har": -0.0007600710520519763,
+      "lgbm-4x100-PK+har": -0.012124825302585724,
+      "lgbm-4x100-PKM+har": -0.013457606744027214,
+      "lgbm-4x300-P+har": -0.0035894428319391707,
+      "lgbm-4x300-PK+har": -0.015007536335056963,
+      "lgbm-4x300-PKM+har": -0.015301370310182605,
+      "lgbm-8x100-P+har": -0.0012671206073356983,
+      "lgbm-8x100-PK+har": -0.01241745864102001,
+      "lgbm-8x100-PKM+har": -0.013182997389771235,
+      "lgbm-8x300-P+har": -0.004322635966502086,
+      "lgbm-8x300-PK+har": -0.012807755680699771,
+      "lgbm-8x300-PKM+har": -0.015205127664922881,
+      "ridge-0.1-P+har": 0.0007014040560135485,
+      "ridge-0.1-PK+har": -0.003367282568928373,
+      "ridge-0.1-PKM+har": -0.004648263889120559,
+      "ridge-1-P+har": 0.004769902942450539,
+      "ridge-1-PK+har": 0.0020911926871215003,
+      "ridge-1-PKM+har": 0.002404409812273613,
+      "ridge-10-P+har": 0.008224208562533445,
+      "ridge-10-PK+har": 0.006842700472898497,
+      "ridge-10-PKM+har": 0.007533776946745239,
+      "sma_10_months": 0.005208116724165794,
+      "sma_200": 0.004641510312399175,
+      "trailing_stop_15": 0.00356948015692244,
+      "trailing_stop_25": -0.0015291358689338405,
+      "trailing_stop_35": 0.0021182450428815077,
+      "tsmom_12_1": -0.003636106341217166,
+      "vol_target": 0.007978526452189204,
+      "zero+har": 0.007363739595082318,
+      "zero+naive": 0.007330980800270219
+    }
+  },
+  "tests": {
+    "block": 52,
+    "pbo": 0.18655788655788655,
+    "spa_p": 0.2925,
+    "spa_vs_benchmark_p": 0.9465,
+    "stepm": [],
+    "stepm_vs_benchmark": []
+  },
+  "walk_forward": {
+    "first_scored": "1931-04-25",
+    "last_scored": "2021-12-27",
+    "timing_values": {
+      "buy_and_hold": 0.0,
+      "ens-P+har": 0.005899156124348837,
+      "ens-PK+har": 0.002015716434593021,
+      "ens-PKM+har": -0.0023042119710809618,
+      "lgbm-4x100-P+har": -0.001274839484736088,
+      "lgbm-4x100-PK+har": -0.011159876858753835,
+      "lgbm-4x100-PKM+har": -0.013414377994259295,
+      "lgbm-4x300-P+har": -0.004299598806166869,
+      "lgbm-4x300-PK+har": -0.014662543307781637,
+      "lgbm-4x300-PKM+har": -0.01412777554477403,
+      "lgbm-8x100-P+har": -0.0016299672078178501,
+      "lgbm-8x100-PK+har": -0.011522534255740503,
+      "lgbm-8x100-PKM+har": -0.013453333005470072,
+      "lgbm-8x300-P+har": -0.004768721416022545,
+      "lgbm-8x300-PK+har": -0.012600007801694521,
+      "lgbm-8x300-PKM+har": -0.013774943007136905,
+      "ridge-0.1-P+har": 4.819594675450929e-05,
+      "ridge-0.1-PK+har": -0.0037713728056681536,
+      "ridge-0.1-PKM+har": -0.005285154455714308,
+      "ridge-1-P+har": 0.004020748141898619,
+      "ridge-1-PK+har": 0.0014480154918348257,
+      "ridge-1-PKM+har": 0.002322251109872643,
+      "ridge-10-P+har": 0.008259261818132814,
+      "ridge-10-PK+har": 0.006931290361229995,
+      "ridge-10-PKM+har": 0.007841230417447954,
+      "sma_10_months": 0.003654390636692489,
+      "sma_200": 0.0034077170604335074,
+      "trailing_stop_15": 0.0012335521492067994,
+      "trailing_stop_25": -0.0033239415361145633,
+      "trailing_stop_35": 0.0011045369903819229,
+      "tsmom_12_1": -0.004522395486891386,
+      "vol_target": 0.008969127459489534,
+      "zero+har": 0.00791178288217635,
+      "zero+naive": 0.007986327995150252
+    },
+    "weeks": 4730
+  }
+}

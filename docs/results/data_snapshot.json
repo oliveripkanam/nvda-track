@@ -1,0 +1,101 @@
+{
+ "cache_key": "nvtrack-data-49630925605",
+ "files": {
+  "pit/fred.parquet": {
+   "bytes": 876588,
+   "sha256": "2119f704fd25a09db55cdd1188ded4e6188cf6965ac59f9b03cc9685f1316412"
+  },
+  "prices/yahoo/NVDA.parquet": {
+   "bytes": 400624,
+   "sha256": "4c9f4aa358c0ee5a5d315721c9653afec09128dd7ec8905c33c2853beade833e"
+  },
+  "prices/yahoo/NVDA_dividends.parquet": {
+   "bytes": 2355,
+   "sha256": "3181925632cc1aaa30d65fe41972b40646561ae35cc3fa59e19256a6937574a2"
+  },
+  "prices/yahoo/NVDA_splits.parquet": {
+   "bytes": 2449,
+   "sha256": "eba39cd982f7403a6731f6d0e76ad9615154500863258cfd09d323b6b720e410"
+  },
+  "prices/yahoo/QQQ.parquet": {
+   "bytes": 404158,
+   "sha256": "3d3801dc716578d8814fb3c6cda6e9d0f2346c795c3b34aed66d81e13e3a5adb"
+  },
+  "prices/yahoo/QQQ_dividends.parquet": {
+   "bytes": 3226,
+   "sha256": "b21621655fad0ae5581d66f4870b348e8a8d690226e099fa7c1bb3657e235573"
+  },
+  "prices/yahoo/QQQ_splits.parquet": {
+   "bytes": 2383,
+   "sha256": "402e3ec43a9478618d5b7a13ec5c304128fb9bcffae74bfd1981e0c427d3e0b7"
+  },
+  "prices/yahoo/SMH.parquet": {
+   "bytes": 363681,
+   "sha256": "fbb53d878003928d16f01abad07f96d810aaa0c76be330f157f05ec6f084f828"
+  },
+  "prices/yahoo/SMH_dividends.parquet": {
+   "bytes": 2000,
+   "sha256": "2c4364b4fccd7b041912b36f6bacdb8fe43e7b9e3412b1fa250d805134ae8e5a"
+  },
+  "prices/yahoo/SMH_splits.parquet": {
+   "bytes": 2383,
+   "sha256": "aaa21289ae138f5d56d93ac413b42095d1ec729ae3cd5291109963a7d31ea49b"
+  },
+  "prices/yahoo/SOXX.parquet": {
+   "bytes": 359971,
+   "sha256": "a2486d9374cf605d466f8f02d58edc758c58ef1f4502356d9fd1e09026e9f780"
+  },
+  "prices/yahoo/SOXX_dividends.parquet": {
+   "bytes": 3171,
+   "sha256": "77a156e9e80da5c1a03d4ff9e3acff240b0e47856231638410f8140777366757"
+  },
+  "prices/yahoo/SOXX_splits.parquet": {
+   "bytes": 2391,
+   "sha256": "d7982e932ef88406effb8dd44c8d0886fc965e595d6944137ec6df8ea82954b4"
+  },
+  "prices/yahoo/SPY.parquet": {
+   "bytes": 487139,
+   "sha256": "ce5b741eda1c8fed03de78699817bb82fb9bdaaf238bb2139ea5859a0265f180"
+  },
+  "prices/yahoo/SPY_dividends.parquet": {
+   "bytes": 3979,
+   "sha256": "dd6e033ceff0fb6ab909f011ff84e5ce045f7c8a238eca0131ddfd9e81723c3c"
+  },
+  "prices/yahoo/SPY_splits.parquet": {
+   "bytes": 1936,
+   "sha256": "a1803dc5a79babfe2dba8ba2108467ec10eae98d7e67d2fa4a3bb0d8d44dbe69"
+  },
+  "u1/french49_daily_equal_weighted.parquet": {
+   "bytes": 2217674,
+   "sha256": "9db259d38e35b3c3bb17772179c25842067db811f9c2376cc905aa814d3a4a73"
+  },
+  "u1/french49_daily_value_weighted.parquet": {
+   "bytes": 2206330,
+   "sha256": "936013fc26d692b9d3eff9ada3b89857d72fb8921434cba5c7b9735ab65e2d6a"
+  },
+  "u1/french_factors_daily_us.parquet": {
+   "bytes": 349052,
+   "sha256": "b11fa55bdff90abd852dc588c155f518e6ad088d7af0399393101e3f5b8409fe"
+  },
+  "u1/french_factors_monthly.parquet": {
+   "bytes": 33913,
+   "sha256": "29a195225f353b6c9ba5f2b62402c2bce5aabf4c2f8e2783805177d03cb03177"
+  },
+  "u4/french_factors_daily_asia_pacific_ex_japan.parquet": {
+   "bytes": 127701,
+   "sha256": "1ebe62e5c6264ad1a31664009ca380da672d5f6ba8405b9a743a3766fcf6c8a0"
+  },
+  "u4/french_factors_daily_developed.parquet": {
+   "bytes": 126939,
+   "sha256": "1420290e7e98bb3b37ea5b3e4be6e77f3470b5f0d9d345169b1ee8322dc44dc9"
+  },
+  "u4/french_factors_daily_europe.parquet": {
+   "bytes": 127896,
+   "sha256": "d33522919a02e4ec8f5c89cc4aa052d00f4b41fdced736994c4db0d3d1e01e3b"
+  },
+  "u4/french_factors_daily_japan.parquet": {
+   "bytes": 129029,
+   "sha256": "5786a6ebae4ec5d7e90e96492a3baaa85092b86283134e43f5dd503d5d4c6d50"
+  }
+ }
+}
