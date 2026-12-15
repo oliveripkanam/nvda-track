@@ -46,6 +46,13 @@ def test_french_49_industries_daily():
     assert vw["Chips"].abs().max() < 1.0  # decimals, not percent
 
 
+def test_french_monthly_factors():
+    factors = french.FrenchClient().factors_monthly()
+    assert factors.index[0] == pd.Timestamp("1926-07-01")
+    assert factors.index[-1] >= recent(200)
+    assert factors["RF"].between(-0.01, 0.02).all()  # monthly T-bill return, decimals
+
+
 def test_yahoo_nvda_daily_bars():
     data = yahoo.YahooClient().daily("NVDA", recent(40))
     bars = data.bars

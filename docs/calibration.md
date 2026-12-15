@@ -35,42 +35,42 @@ With CPCV predictions the statistic is centred further below 0 and spread too wi
 
 ## Strategy harness
 
-200 markets per row. 20 rules, each applied to every asset with its own signal per asset (AR(1) noise, weekly persistence 0.9); in the IC rows the first rule's signals have that correlation with next week's return. Costs 10 bp per unit traded; gamma 3. Each rule is compared with constant positions of the same average exposure in each asset. SPA: consistent p-value, 500 stationary-bootstrap draws, mean block 8 weeks. DSR of the best rule's active returns, N = 20. PBO with S = 16. The 1-asset rows run 1200 weeks, about the length of NVDA's development data (1999-2021), to show what one stock's own history can confirm.
+200 markets per row. 20 rules, each applied to every asset with its own signal per asset (AR(1) noise, weekly persistence 0.9); in the IC rows the first rule's signals have that correlation with next week's return. Costs 10 bp per unit traded; gamma 3. Each rule is compared with constant positions of the same average exposure in each asset, by its weekly utility gains (whose mean is the timing value). SPA on the gains: consistent p-value, 500 stationary-bootstrap draws, mean block 8 weeks. StepM at 5% on the same gains: the share of markets where it flags the informed rule, or on pure noise any rule. The selected rule is the one with the highest timing value; its DSR (N = 20) is shown on its gains and on its active returns (its return minus the constant positions'). PBO of the gains' Sharpe ratios with S = 16. The 1-asset rows run 1200 weeks, about the length of NVDA's development data (1999-2021), to show what one stock's own history can confirm.
 
 ### Graded rule: 0-100% in 25% steps, 50% at a zero signal; 1 asset, 1200 weeks
 
-| Scenario | SPA p < 0.05 | DSR >= 0.95 | PBO <= 0.2 | Mean PBO | Best rule is the informed one |
-|---|---|---|---|---|---|
-| Pure noise | 0.0% (0/200) | 0.0% | 5.5% | 0.52 | n/a |
-| Pure noise, gamma 0, no costs | 5.0% (10/200) | 0.0% | 5.0% | 0.52 | n/a |
-| IC 0.05 in one rule | 2.5% (5/200) | 0.5% | 14.5% | 0.43 | 46% |
-| IC 0.10 in one rule | 28.0% (56/200) | 11.5% | 56.0% | 0.22 | 88% |
+| Scenario | SPA p < 0.05 | StepM flags | DSR >= 0.95, gains | DSR >= 0.95, active returns | PBO <= 0.2 | Mean PBO | Selected rule is the informed one |
+|---|---|---|---|---|---|---|---|
+| Pure noise | 0.0% (0/200) | 0.0% | 0.0% | 0.0% | 7.0% | 0.49 | n/a |
+| Pure noise, gamma 0, no costs | 5.0% (10/200) | 5.0% | 0.0% | 0.0% | 5.0% | 0.52 | n/a |
+| IC 0.05 in one rule | 2.5% (5/200) | 3.0% | 0.0% | 0.5% | 15.5% | 0.43 | 44% |
+| IC 0.10 in one rule | 28.0% (56/200) | 27.5% | 1.5% | 11.5% | 55.5% | 0.22 | 86% |
 
 ### Graded rule: 0-100% in 25% steps, 50% at a zero signal; 20 assets, 1040 weeks
 
-| Scenario | SPA p < 0.05 | DSR >= 0.95 | PBO <= 0.2 | Mean PBO | Best rule is the informed one |
-|---|---|---|---|---|---|
-| Pure noise | 0.0% (0/200) | 0.0% | 6.5% | 0.53 | n/a |
-| Pure noise, gamma 0, no costs | 4.5% (9/200) | 0.0% | 6.5% | 0.53 | n/a |
-| IC 0.05 in one rule | 77.0% (154/200) | 79.0% | 100.0% | 0.00 | 100% |
-| IC 0.10 in one rule | 96.0% (192/200) | 99.0% | 100.0% | 0.00 | 100% |
+| Scenario | SPA p < 0.05 | StepM flags | DSR >= 0.95, gains | DSR >= 0.95, active returns | PBO <= 0.2 | Mean PBO | Selected rule is the informed one |
+|---|---|---|---|---|---|---|---|
+| Pure noise | 0.0% (0/200) | 0.0% | 0.0% | 0.0% | 5.0% | 0.50 | n/a |
+| Pure noise, gamma 0, no costs | 4.5% (9/200) | 4.5% | 0.0% | 0.0% | 6.5% | 0.53 | n/a |
+| IC 0.05 in one rule | 77.0% (154/200) | 77.0% | 0.0% | 77.5% | 98.0% | 0.01 | 98% |
+| IC 0.10 in one rule | 96.0% (192/200) | 96.0% | 87.0% | 97.5% | 97.5% | 0.02 | 98% |
 
 ### Binary rule: long when the signal is positive, else flat; 1 asset, 1200 weeks
 
-| Scenario | SPA p < 0.05 | DSR >= 0.95 | PBO <= 0.2 | Mean PBO | Best rule is the informed one |
-|---|---|---|---|---|---|
-| Pure noise | 0.5% (1/200) | 0.0% | 6.0% | 0.53 | n/a |
-| Pure noise, gamma 0, no costs | 4.0% (8/200) | 0.0% | 6.0% | 0.53 | n/a |
-| IC 0.05 in one rule | 0.0% (0/200) | 0.0% | 6.5% | 0.45 | 38% |
-| IC 0.10 in one rule | 7.0% (14/200) | 4.5% | 34.0% | 0.30 | 75% |
+| Scenario | SPA p < 0.05 | StepM flags | DSR >= 0.95, gains | DSR >= 0.95, active returns | PBO <= 0.2 | Mean PBO | Selected rule is the informed one |
+|---|---|---|---|---|---|---|---|
+| Pure noise | 0.5% (1/200) | 0.5% | 0.0% | 0.0% | 8.5% | 0.50 | n/a |
+| Pure noise, gamma 0, no costs | 4.0% (8/200) | 4.0% | 0.0% | 0.0% | 6.0% | 0.53 | n/a |
+| IC 0.05 in one rule | 0.0% (0/200) | 0.0% | 0.0% | 0.0% | 12.0% | 0.44 | 35% |
+| IC 0.10 in one rule | 7.0% (14/200) | 8.5% | 0.0% | 4.5% | 40.0% | 0.29 | 72% |
 
 ### Binary rule: long when the signal is positive, else flat; 20 assets, 1040 weeks
 
-| Scenario | SPA p < 0.05 | DSR >= 0.95 | PBO <= 0.2 | Mean PBO | Best rule is the informed one |
-|---|---|---|---|---|---|
-| Pure noise | 0.0% (0/200) | 0.0% | 4.0% | 0.51 | n/a |
-| Pure noise, gamma 0, no costs | 3.0% (6/200) | 0.0% | 3.5% | 0.51 | n/a |
-| IC 0.05 in one rule | 0.5% (1/200) | 55.0% | 99.5% | 0.02 | 100% |
-| IC 0.10 in one rule | 95.0% (190/200) | 99.5% | 100.0% | 0.00 | 100% |
+| Scenario | SPA p < 0.05 | StepM flags | DSR >= 0.95, gains | DSR >= 0.95, active returns | PBO <= 0.2 | Mean PBO | Selected rule is the informed one |
+|---|---|---|---|---|---|---|---|
+| Pure noise | 0.0% (0/200) | 0.0% | 0.0% | 0.0% | 4.0% | 0.48 | n/a |
+| Pure noise, gamma 0, no costs | 3.0% (6/200) | 3.0% | 0.0% | 0.0% | 3.5% | 0.51 | n/a |
+| IC 0.05 in one rule | 0.5% (1/200) | 1.5% | 0.0% | 54.5% | 97.5% | 0.02 | 98% |
+| IC 0.10 in one rule | 95.0% (190/200) | 95.0% | 1.0% | 98.5% | 98.0% | 0.01 | 98% |
 
-Run time: 289 s.
+Run time: 530 s.

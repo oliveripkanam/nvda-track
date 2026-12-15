@@ -1,4 +1,4 @@
-# nvda-track: plan (v1.2, 2026-12-15)
+# nvda-track: plan (v1.3, 2026-12-15)
 
 > A decision-support tool for one person's NVDA position. **Not financial advice.**
 > Nothing in this plan is frozen until `docs/PREREGISTRATION.md` is committed (see §7.6).
@@ -228,9 +228,9 @@ The price feeds are licensed for personal/internal use. Therefore:
 - **Forecast losses**, on the walk-forward predictions (§7.3):
   - **Clark–West** test against the base rate and against the price-only model. Our models contain both of these, i.e. they *nest* them. Against a nested model the plain Diebold–Mariano comparison is badly undersized: estimating the extra coefficients adds noise even when they are truly zero, so the larger model's squared error is expected to be higher. Clark & West report a median size below 1% for nominal 10% tests of one-step-ahead forecasts. Their MSPE-adjusted version corrects this. It is one-sided and uses squared error (the Brier score for binary labels), with an autocorrelation-consistent standard error over lags up to h − 1.
   - **Diebold–Mariano**, with the Harvey–Leybourne–Newbold small-sample correction as in R's `forecast::dm.test`, for models that don't nest each other.
-- **Strategy sets:** Hansen **SPA** and **StepM** (Python `arch`), against the exposure-matched benchmark, buy-and-hold and the best baseline.
-- **Deflated Sharpe Ratio,** using the total trial count from the experiment registry.
-- **PBO via CSCV** (S = 16).
+- **Strategy sets:** Hansen **SPA** and **StepM** (Python `arch`) on the **weekly utility gains**, whose mean is the timing value (§13), against the exposure-matched benchmark, buy-and-hold and the best baseline. The set tested is every development trial of that universe in the experiment registry, so the test allows for every configuration ever tried. Stress re-runs of the same configurations aren't trials.
+- **Deflated Sharpe Ratio** of the selected strategy, on its weekly gains and on its active returns: reported, not a pass/fail criterion (§13, decision 5).
+- **PBO via CSCV** (S = 16), on the Sharpe ratios of the weekly gains.
 - **Confidence intervals:** stationary block bootstrap that resamples **dates**, so cross-stock correlation is preserved.
 - **Feature families:** t > 3 to be added.
 - **Calibration:** reliability curves; Brier and log-loss skill.
@@ -253,8 +253,8 @@ These are proposals, to be frozen in `docs/PREREGISTRATION.md` before any holdou
   - calibration slope between 0.8 and 1.2;
   - the same sign on both holdouts.
 - **Decisions:**
-  - positive **timing value** (§13) against both the exposure-matched constant position **and** the best baseline, with SPA p < 0.05;
-  - DSR ≥ 0.95 and PBO ≤ 0.2;
+  - positive **timing value** (§13) against both the exposure-matched constant position **and** the best baseline (the baseline with the highest development timing value in that universe, `docs/baselines.md`), with SPA p < 0.05 over every development trial in the registry and StepM (5%) flagging the selected strategy;
+  - PBO ≤ 0.2;
   - agreement on both holdouts, with maximum drawdown no worse than buy-and-hold;
   - survives 2× costs and +1 day lag.
 - **Routing:**
@@ -274,8 +274,9 @@ Run the whole harness on synthetic markets with fat tails and volatility cluster
 **Results** (2026-12-15; full report in `docs/calibration.md`, rerun with `python -m nvtrack.validation.calibration`). All three checks pass.
 
 - **Forecasts** (400 markets of 20 assets × 1040 weeks, 13-week labels, walk-forward Clark–West): pure noise was flagged in 2.5% of markets and shuffled labels in 3.8%. IC 0.05 was found in 56% of markets and IC 0.10 in 98.5%. Plain Diebold–Mariano found only 7.5% and 60%.
-- **Strategies** (200 markets per row, 20 rules, γ = 3, 10 bp costs): SPA flagged pure noise in at most 0.5% of markets. In the boundary case with no costs and γ = 0, where noise rules exactly match their benchmarks, it flagged 3–5%. DSR never reached 0.95 on noise, and noise PBO averaged 0.51–0.53.
-- **Power on 20 assets:** SPA found a graded rule with IC 0.05 in 77% of markets, and with IC 0.10 in 96%.
+- **Strategies** (200 markets per row, 20 rules, γ = 3, 10 bp costs): SPA and StepM each flagged pure noise in at most 0.5% of markets. In the boundary case with no costs and γ = 0, where noise rules exactly match their benchmarks, they flagged 3–5%. DSR never reached 0.95 on noise, and noise PBO averaged 0.48–0.53.
+- **Power on 20 assets:** SPA found a graded rule with IC 0.05 in 77% of markets, and with IC 0.10 in 96%; StepM flagged the informed rule just as often.
+- **The deflated Sharpe ratio as a gate would have cost most of that power.** On the selected rule's gains, DSR ≥ 0.95 found the graded IC 0.05 rule in 0% of markets and the IC 0.10 rule in 87%. On its active returns it agreed with SPA for graded rules (77.5%, 97.5%), but it also passed a long/flat IC 0.05 rule in 54.5% of markets, a rule whose gains SPA flagged in only 0.5% because its switching costs as much utility as its timing earns (§13, decision 5).
 - **Power on one asset over 1200 weeks** (about the length of NVDA's development data): 2.5% and 28%. NVDA alone can't confirm a realistic edge, which is why acceptance rests on the universes (§2.1, §7.2).
 - **All-or-nothing vs graded:** a long/flat rule with IC 0.05 on 20 assets passed SPA in only 0.5% of markets, against 77% for the graded rule. Switching between 0% and 100% gives returns about twice the variance of a constant 50% position with the same average exposure, and at γ = 3 that cost cancels a weak signal's timing gain. Hence the 25% steps in §6.4.
 - **Planted leak:** the truncation-invariance check flags a centred moving average at every point where it is defined (`research/tests/test_validation_synthetic.py`).
@@ -287,6 +288,16 @@ Run the whole harness on synthetic markets with fat tails and volatility cluster
 - **Public anchor.** The latest hash is committed daily to a `ledger` branch of the public repo. This gives a public timestamp without revealing any data.
 - **Report card.** It is computed **only** from the ledger.
 - **Retraining.** It follows a pre-registered schedule, and a new model version never touches existing ledger rows.
+
+### 7.9 Baselines on the development period (phase 3)
+
+Full report in `docs/baselines.md` (rerun with `python -m nvtrack.baseline_report`); every configuration is in the trial registry, `docs/results/trials.jsonl`. U2 waits for a Tiingo account.
+
+- **U1, 49 industries, 4,937 weeks (1927–2021):** no rule has significant timing value. SPA p = 0.082 for the 7 timing rules, and StepM finds none. The best is **volatility targeting: +1.11% a year** [95% CI −0.02%, +2.23%], positive in 47 of 49 industries; PBO across the 7 rules is 0.22, and its DSR is 0.848 on its weekly gains (0.002 on its active returns). The trend rules earn +0.8–0.9% a year, most of it in 1927–1939 (0.67 of sma_200's 0.83 points); they gained in the 1940s–1970s and 2000s and lost in the 1980s, 1990s and 2010s.
+- **Random timing:** every long-or-flat rule beat random switching with its own exposure and switching rate (p = 0.002, the smallest possible with 500 paths). Switching that often at random costs 1.07–2.65% a year, so the trend rules do time the market, but only just pay for going all in or all out.
+- **Against buy-and-hold** every rule's certainty equivalent is higher, by 1.7–3.6% a year (SPA p = 0.004), mostly from holding less of a volatile asset. This is why buy-and-hold isn't the objective's benchmark (§13).
+- **U3, NVDA, 1,143 weeks (2000–2021):** nothing significant (SPA p = 0.43). Volatility targeting gains +9.7% a year with a CI from −1.5% to +28.8%. NVDA's weekly variance depends on the weekday the weeks start: 70.5% a year on Monday-to-Monday weeks against 56.4% on Tuesday-to-Tuesday ones, mainly because 7–13 March 2000 compounded to +155%. One day's lag therefore moves single-asset timing values by several points, one more reason NVDA alone decides nothing.
+- **Consequences:** the best baseline for the §7.6 comparisons is volatility targeting in both universes. On development data no baseline meets the §7.6 decision criteria, so if the models fail too, the site runs in "no validated edge" mode.
 
 ## 8. Daily pipeline and operations
 
@@ -369,7 +380,7 @@ nvda-track/
 - **Whether ledger pushes count as "activity"** under GitHub's 60-day rule. This is why there is also an API keep-alive and a dead-man's switch.
 - **Free tiers change.** Every connector fails loudly, so we'll know the same day.
 
-## 13. Decisions (1–3 made 2026-12-14, 4 on 2026-12-15)
+## 13. Decisions (1–3 made 2026-12-14, 4–5 on 2026-12-15)
 
 1. **Objective: timing value.** The strategy's certainty-equivalent return (mean–variance, relative risk aversion γ = 3, after costs and tax) minus that of a **constant position with the same average exposure**.
    - *Why not just beat 100% buy-and-hold on a risk-adjusted score?* On a ~50%-volatility stock, permanently holding half beats holding all of it on almost any risk-adjusted score. A model could "win" just by being timid, which you could do yourself without a model. The exposure-matched benchmark only credits knowing *when* to hold less.
@@ -378,6 +389,10 @@ nvda-track/
 2. **Hosting: GitHub Pages.** No credit meter, same repo, free. Requires the repo to be public.
 3. **Go-ahead.** Phases 0–1 started. The first commits go straight to `main` to bootstrap the empty repo.
 4. **Formal forecast tests use walk-forward predictions and Clark–West.** CPCV stays for choosing models, path distributions and PBO. Reasons and evidence: §7.3, §7.4, §7.7.
+5. **Strategy tests use the weekly utility gains; the deflated Sharpe ratio is reported, not a criterion** (2026-12-15). SPA, StepM and PBO all use the weekly utility gains over the exposure-matched constant position. Their mean is the timing value, so every test judges the objective itself.
+   - *Why not active returns* (the rule's return minus its constant position's)? They show only *mean* timing. A rule that earns its timing value by holding less in volatile weeks, as volatility targeting does and as the M3 risk forecasts are meant to, has little active return. A long/flat rule whose switching adds as much variance as its timing earns can still have a good one: on synthetic markets DSR on active returns passed such a rule in 54.5% of markets, against 0.5% for SPA on its gains.
+   - *Why DSR isn't a gate on the gains either:* DSR ≥ 0.95 needs the selected Sharpe ratio to beat the expected maximum of N null trials by 1.645 standard errors. With 20 independent trials that is a t-statistic of about 3.5, and more on the gains, whose squared-return terms give them very fat tails. SPA needs the 95th percentile of the bootstrapped maximum: about 2.8 for 20 independent trials, and less when some are clearly worse than the benchmark. On 20 synthetic assets DSR on the gains found a graded IC 0.05 rule in 0% of markets, SPA in 77% (§7.7).
+   - Both DSRs are still reported for the selected strategy, with the trial count from the registry.
 
 ---
 

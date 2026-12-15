@@ -61,3 +61,61 @@ def test_client_downloads_and_parses():
     responses.get(french.URL_49_INDUSTRIES_DAILY, body=zipped({"x.csv": TEXT}))
     sections = french.FrenchClient().industries_49_daily()
     assert len(sections["value_weighted"]) == 2
+
+
+# Synthetic monthly factors file in the library's layout (monthly table, then annual).
+FACTORS = """This file was created using the 202610 CRSP database.
+The 1-month TBill rate data until 202405 are from Ibbotson Associates.
+
+,Mkt-RF,SMB,HML,RF
+192607,   2.89,  -2.42,  -2.75,   0.22
+192608,   2.64,  -1.44,   4.13,   0.25
+192609,   0.38,  -1.36,   0.05,   0.23
+
+ Annual Factors: January-December
+,Mkt-RF,SMB,HML,RF
+  1927,  29.44,  -3.05,  -3.36,   3.12
+"""
+
+
+def test_monthly_factors_read_only_the_monthly_table():
+    factors = french.parse_monthly_factors(FACTORS)
+    assert list(factors.columns) == ["Mkt-RF", "SMB", "HML", "RF"]
+    assert list(factors.index) == list(pd.to_datetime(["1926-07-01", "1926-08-01", "1926-09-01"]))
+    assert factors.loc[pd.Timestamp("1926-08-01"), "RF"] == pytest.approx(0.0025)
+    assert str(factors.index.dtype) == "datetime64[us]"
+
+
+def test_monthly_factors_reject_gaps_and_bad_rows():
+    with pytest.raises(ValueError, match="consecutive"):
+        french.parse_monthly_factors(FACTORS.replace("192608,", "192610,"))
+    with pytest.raises(ValueError, match="malformed"):
+        french.parse_monthly_factors(FACTORS.replace("192608,   2.64,", "192608,,"))
+    with pytest.raises(ValueError, match="columns"):
+        french.parse_monthly_factors(FACTORS.replace(",Mkt-RF,SMB,HML,RF", ",Mkt,SMB,HML,RF", 1))
+
+
+def test_daily_risk_free_compounds_to_the_monthly_rate():
+    monthly = pd.Series(
+        [0.0022, 0.0025], index=pd.to_datetime(["1926-07-01", "1926-08-01"]).as_unit("us")
+    )
+    july = pd.bdate_range("1926-07-01", "1926-07-31")  # 22 weekdays
+    august = pd.bdate_range("1926-08-02", "1926-08-31")  # 22 weekdays, minus one below
+    sessions = july.append(august.delete(5)).as_unit("us")
+    rf = french.daily_risk_free(monthly, sessions)
+    assert (1 + rf[july]).prod() - 1 == pytest.approx(0.0022, rel=1e-12)
+    assert (1 + rf[sessions[sessions.month == 8]]).prod() - 1 == pytest.approx(0.0025, rel=1e-12)
+    assert rf[july].nunique() == 1
+    # a month without a rate is NaN, not a guess
+    later = french.daily_risk_free(monthly, pd.DatetimeIndex(["1926-09-01"]).as_unit("us"))
+    assert later.isna().all()
+    with pytest.raises(ValueError, match="sorted"):
+        french.daily_risk_free(monthly, sessions[::-1])
+
+
+@responses.activate
+def test_client_downloads_the_monthly_factors():
+    responses.get(
+        french.URL_FACTORS_MONTHLY, body=zipped({"F-F_Research_Data_Factors.csv": FACTORS})
+    )
+    assert len(french.FrenchClient().factors_monthly()) == 3

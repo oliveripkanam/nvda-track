@@ -1,8 +1,13 @@
-"""Kenneth R. French Data Library: 49 industry portfolios, daily returns since July 1926.
+"""Kenneth R. French Data Library: 49 industry portfolios, daily returns since July 1926, and
+the monthly Fama-French factors with the 1-month T-bill return.
 
 Universe U1 in PLAN.md: a long, survivorship-free panel (it includes "Chips", semiconductors)
-for testing timing rules far outside NVDA's own history. The file gives returns in percent;
+for testing timing rules far outside NVDA's own history. The files give returns in percent;
 they are converted to decimals here, and -99.99 / -999 mark missing values.
+
+The risk-free rate comes from the monthly file. The daily factors file spreads it over each
+month's trading days but rounds the result to 0.01% a day, an error of up to about 1.3% a
+year; ``daily_risk_free`` does the same spreading without the rounding.
 
 The library rebuilds its portfolios from the latest CRSP data, so values can change slightly
 between downloads. These are returns, not signals: a day's return is known at that day's close.
@@ -23,6 +28,10 @@ URL_49_INDUSTRIES_DAILY = (
     "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/"
     "49_Industry_Portfolios_daily_CSV.zip"
 )
+URL_FACTORS_MONTHLY = (
+    "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/F-F_Research_Data_Factors_CSV.zip"
+)
+FACTOR_COLUMNS = ["Mkt-RF", "SMB", "HML", "RF"]
 SECTION_TITLES = {
     "average value weighted returns": "value_weighted",
     "average equal weighted returns": "equal_weighted",
@@ -86,6 +95,48 @@ def parse_daily_sections(text: str) -> dict[str, pd.DataFrame]:
     return sections
 
 
+def parse_monthly_factors(text: str) -> pd.DataFrame:
+    """Parse the monthly factors file into decimals (Mkt-RF, SMB, HML, RF), indexed by the
+    first day of each month. Only the first table is read; the annual one after it is not."""
+    lines = text.splitlines()
+    start = next((i for i, line in enumerate(lines) if line.strip().startswith(",")), None)
+    if start is None:
+        raise ValueError("no header row found")
+    columns = [c.strip() for c in lines[start].split(",")][1:]
+    if columns != FACTOR_COLUMNS:
+        raise ValueError(f"unexpected factor columns: {columns}")
+    months: list[str] = []
+    rows: list[list[float]] = []
+    for line in lines[start + 1 :]:
+        cells = [c.strip() for c in line.split(",")]
+        if not (len(cells[0]) == 6 and cells[0].isascii() and cells[0].isdigit()):
+            break
+        if len(cells) != len(columns) + 1 or "" in cells:
+            raise ValueError(f"malformed factor row: {line!r}")
+        months.append(cells[0])
+        rows.append([float(c) for c in cells[1:]])
+    if not months:
+        raise ValueError("no monthly rows found")
+    index = pd.DatetimeIndex(pd.to_datetime(months, format="%Y%m"), name="month").as_unit(UNIT)
+    expected = pd.date_range(index[0], index[-1], freq="MS").as_unit(UNIT)
+    if not index.equals(expected):
+        raise ValueError("factor months are not consecutive")
+    return pd.DataFrame(rows, index=index, columns=columns, dtype="float64") / 100.0
+
+
+def daily_risk_free(monthly_rf: pd.Series, sessions: pd.DatetimeIndex) -> pd.Series:
+    """Each month's T-bill return spread evenly, with compounding, over that month's sessions:
+    (1 + rf) ** (1 / sessions in the month) - 1. ``sessions`` must hold every session of each
+    month it touches (the industry file's dates do); a month with no rate gives NaN."""
+    days = pd.DatetimeIndex(sessions)
+    if not (days.is_unique and days.is_monotonic_increasing):
+        raise ValueError("sessions must be unique and sorted")
+    month = days.to_period("M").to_timestamp().as_unit(UNIT)
+    per_month = pd.Series(1, index=days).groupby(month).transform("size").to_numpy()
+    rate = monthly_rf.reindex(month).to_numpy()
+    return pd.Series((1.0 + rate) ** (1.0 / per_month) - 1.0, index=days, name="rf")
+
+
 class FrenchClient:
     def __init__(self, http: HttpClient | None = None) -> None:
         self.http = http or HttpClient(user_agent(), min_interval=1.0, timeout=120.0)
@@ -93,3 +144,7 @@ class FrenchClient:
     def industries_49_daily(self) -> dict[str, pd.DataFrame]:
         response = self.http.get(URL_49_INDUSTRIES_DAILY)
         return parse_daily_sections(read_zip_text(response.content))
+
+    def factors_monthly(self) -> pd.DataFrame:
+        response = self.http.get(URL_FACTORS_MONTHLY)
+        return parse_monthly_factors(read_zip_text(response.content))

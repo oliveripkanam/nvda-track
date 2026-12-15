@@ -82,3 +82,27 @@ def test_counts_and_bad_records(tmp_path):
             now=pd.Timestamp("2026-01-01"),
         )
     assert registry.verify() == 3  # failed records left nothing behind
+
+
+def test_find_matches_a_trial_by_its_settings(tmp_path):
+    registry = TrialRegistry(tmp_path / "trials.jsonl")
+    stored = registry.record(
+        family="baseline",
+        name="trailing_stop_15",
+        params={"stop": 0.15, "lag": 1, "gamma": 3.0},
+        universe="U1",
+        split="development",
+        now=NOW,
+    )
+    query = {
+        "family": "baseline",
+        "name": "trailing_stop_15",
+        "universe": "U1",
+        "split": "development",
+    }
+    # numpy numbers and key order don't matter: parameters compare as stored JSON
+    found = registry.find(params={"gamma": np.float64(3.0), "lag": 1, "stop": 0.15}, **query)
+    assert found == stored
+    assert registry.find(params={"stop": 0.25, "lag": 1, "gamma": 3.0}, **query) is None
+    other = {**query, "universe": "U3"}
+    assert registry.find(params={"stop": 0.15, "lag": 1, "gamma": 3.0}, **other) is None

@@ -105,6 +105,25 @@ class TrialRegistry:
             handle.write(line + "\n")
         return json.loads(line)
 
+    def find(
+        self,
+        *,
+        family: str,
+        name: str,
+        params: Mapping[str, Any],
+        universe: str,
+        split: str,
+    ) -> dict[str, Any] | None:
+        """The first recorded trial with exactly these settings, or None. Parameters are
+        compared as they are stored (JSON), so numpy numbers match plain ones."""
+        wanted = json.loads(_canonical(dict(params)))
+        key = (family, name, universe, split)
+        for entry in self.entries():
+            stored = (entry["family"], entry["name"], entry["universe"], entry["split"])
+            if stored == key and entry["params"] == wanted:
+                return entry
+        return None
+
     def count(self, *, family: str | None = None, universe: str | None = None) -> int:
         """Number of recorded trials, optionally within one family or universe."""
         return sum(

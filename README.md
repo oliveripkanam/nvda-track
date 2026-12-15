@@ -13,9 +13,11 @@ The design, evidence and validation plan are in [PLAN.md](PLAN.md).
 - **Done:** project scaffold (Phase 0). Phase 1 for the five sources that need no account:
   the point-in-time store, connectors, a full-history download and a data-quality report.
   Phase 2, the validation harness, with its calibration on synthetic markets
-  ([docs/calibration.md](docs/calibration.md)).
-- **Not yet:** the sources that need free accounts (Tiingo, Alpaca), baselines, models,
-  alerts and the website.
+  ([docs/calibration.md](docs/calibration.md)). Phase 3, the baseline rules on the 49
+  industry portfolios and on NVDA over the development period
+  ([docs/baselines.md](docs/baselines.md)).
+- **Not yet:** the sources that need free accounts (Tiingo, Alpaca), and with them the
+  semiconductor universe (U2); models, alerts and the website.
 
 ## Layout
 
@@ -31,8 +33,14 @@ research/nvtrack/
   validation/      how a signal earns trust: CPCV and walk-forward splits, Clark-West and
                    Diebold-Mariano tests, SPA/StepM, deflated Sharpe ratio, PBO, block
                    bootstrap, power, the trial registry, and synthetic markets to test them on
+  universes.py     research universes as daily returns, cut at the end of development
+  schedule.py      weekly decisions, trades and holding periods
+  baselines.py     the fixed baseline rules
+  backtest.py      scoring rules by timing value, and the random-timing control
+  baseline_report.py  the baseline report and its trial records
 research/tests/    offline tests on synthetic data, plus opt-in live checks
-docs/              generated reports that hold no third-party data
+docs/              generated reports with summary statistics only, never data
+docs/results/      the trial registry: every configuration evaluated, hash-chained
 ```
 
 ## Setup
@@ -49,10 +57,17 @@ pytest -m "not live and not slow" # the same without the synthetic calibration r
 pytest -m live                    # checks the real data sources are reachable and unchanged
 ```
 
-To regenerate the calibration report (about 5 minutes):
+To regenerate the calibration report (about 10 minutes):
 
 ```
 python -m nvtrack.validation.calibration --out docs/calibration.md
+```
+
+To regenerate the baseline report from the downloaded data (about a minute; it also records
+any configuration the trial registry doesn't have yet):
+
+```
+python -m nvtrack.baseline_report --out docs/baselines.md
 ```
 
 ## Data

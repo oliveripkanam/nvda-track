@@ -12,7 +12,8 @@ Where things go (under the data directory):
   changes after publishing is dated from when it was first seen (``pit.store.upsert``).
 * ``prices/yahoo/<symbol>.parquet``: daily bars, replaced on each run because the provider
   back-adjusts history for splits and dividends.
-* ``u1/french49_daily_<weighting>.parquet``: the Ken French 49-industry panel.
+* ``u1/french49_daily_<weighting>.parquet``: the Ken French 49-industry panel, and
+  ``u1/french_factors_monthly.parquet``: the monthly factors with the T-bill return.
 * ``raw/finra/shrtYYYYMMDD.parquet`` and ``raw/sec/``: parsed source files, kept so universes
   can be built later without downloading everything again.
 
@@ -131,15 +132,19 @@ def ingest_finra(
 
 
 def ingest_french(root: Path, client: Any = None, **_: Any) -> dict:
-    sections = (client or french.FrenchClient()).industries_49_daily()
+    client = client or french.FrenchClient()
+    sections = client.industries_49_daily()
     for weighting, frame in sections.items():
         write_parquet(frame, Path(root) / "u1" / f"french49_daily_{weighting}.parquet", index=True)
+    factors = client.factors_monthly()
+    write_parquet(factors, Path(root) / "u1" / "french_factors_monthly.parquet", index=True)
     panel = sections["value_weighted"]
     return {
         "industries": panel.shape[1],
         "days": panel.shape[0],
         "first": panel.index[0].date().isoformat(),
         "last": panel.index[-1].date().isoformat(),
+        "factor_months": f"{factors.index[0]:%Y-%m} to {factors.index[-1]:%Y-%m}",
     }
 
 

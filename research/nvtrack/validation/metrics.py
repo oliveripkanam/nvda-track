@@ -64,6 +64,33 @@ def mean_variance_utility(returns: ArrayLike, gamma: float) -> np.ndarray:
     return r - 0.5 * gamma * (r - r.mean(axis=0)) ** 2 * n / (n - 1)
 
 
+def _held_and_turnover(
+    asset_returns: ArrayLike,
+    exposures: ArrayLike,
+    risk_free: ArrayLike | float,
+    initial_exposure: float | None,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Each period's return before costs, w*r + (1-w)*rf (computed so that w = 1 gives r and
+    w = 0 gives rf exactly), and the exposure traded at its start."""
+    r = _finite(asset_returns, "asset_returns", columns=True)
+    w = _finite(exposures, "exposures", columns=True)
+    if w.shape != r.shape:
+        raise ValueError("exposures and asset_returns must have the same shape")
+    rf = np.asarray(risk_free, dtype="float64")
+    if rf.ndim == 1 and r.ndim == 2:
+        rf = rf[:, None]
+    rf = np.broadcast_to(rf, r.shape)
+    if not np.isfinite(rf).all():
+        raise ValueError("risk_free must be finite")
+    held = w * r + (1.0 - w) * rf
+    gross = 1.0 + held
+    if (gross <= 0).any():
+        raise ValueError("the portfolio is wiped out")
+    start = w[0] if initial_exposure is None else np.full(w.shape[1:], float(initial_exposure))
+    drifted = np.concatenate([start[None], w[:-1] * (1.0 + r[:-1]) / gross[:-1]])
+    return held, np.abs(w - drifted)
+
+
 def strategy_returns(
     asset_returns: ArrayLike,
     exposures: ArrayLike,
@@ -82,22 +109,19 @@ def strategy_returns(
     exposure, so entering is free). Two-dimensional inputs (periods x assets) are handled
     column by column; ``risk_free`` may then be one value per period.
     """
-    r = _finite(asset_returns, "asset_returns", columns=True)
-    w = _finite(exposures, "exposures", columns=True)
-    if w.shape != r.shape:
-        raise ValueError("exposures and asset_returns must have the same shape")
-    rf = np.asarray(risk_free, dtype="float64")
-    if rf.ndim == 1 and r.ndim == 2:
-        rf = rf[:, None]
-    rf = np.broadcast_to(rf, r.shape)
-    if not np.isfinite(rf).all():
-        raise ValueError("risk_free must be finite")
-    gross = 1.0 + w * r + (1.0 - w) * rf
-    if (gross <= 0).any():
-        raise ValueError("the portfolio is wiped out")
-    start = w[0] if initial_exposure is None else np.full(w.shape[1:], float(initial_exposure))
-    drifted = np.concatenate([start[None], w[:-1] * (1.0 + r[:-1]) / gross[:-1]])
-    return gross - 1.0 - cost * np.abs(w - drifted)
+    held, traded = _held_and_turnover(asset_returns, exposures, risk_free, initial_exposure)
+    return held - cost * traded
+
+
+def turnover(
+    asset_returns: ArrayLike,
+    exposures: ArrayLike,
+    risk_free: ArrayLike | float = 0.0,
+    *,
+    initial_exposure: float | None = None,
+) -> np.ndarray:
+    """Exposure traded at the start of each period, as ``strategy_returns`` charges it."""
+    return _held_and_turnover(asset_returns, exposures, risk_free, initial_exposure)[1]
 
 
 @dataclass(frozen=True)

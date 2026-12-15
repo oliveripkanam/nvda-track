@@ -74,7 +74,9 @@ def test_strategy_harness_rejects_noise():
     limit = calibration.max_false_positives(60)
     noise = calibration.calibrate_strategies(n_sims=60, seed=11, ic=0.0, **STRATEGY)
     assert flagged([t.spa_pvalue for t in noise]) <= limit
-    assert sum(t.deflated_sharpe >= 0.95 for t in noise) <= limit
+    assert sum(t.stepm_hit for t in noise) <= limit
+    assert sum(t.dsr_gains >= 0.95 for t in noise) <= limit
+    assert sum(t.dsr_active >= 0.95 for t in noise) <= limit
     assert 0.35 <= np.mean([t.pbo for t in noise]) <= 0.65
     # no costs or risk aversion: noise rules are exactly as good as their benchmarks
     boundary = calibration.calibrate_strategies(
@@ -86,5 +88,6 @@ def test_strategy_harness_rejects_noise():
 def test_strategy_harness_finds_an_informed_rule():
     informed = calibration.calibrate_strategies(n_sims=60, seed=13, ic=0.10, **STRATEGY)
     assert flagged([t.spa_pvalue for t in informed]) / 60 >= 0.6
+    assert np.mean([t.stepm_hit for t in informed]) >= 0.6
     assert np.mean([t.best_is_signal for t in informed]) >= 0.8
     assert np.mean([t.pbo for t in informed]) <= 0.2

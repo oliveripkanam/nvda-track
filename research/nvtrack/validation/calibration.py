@@ -9,8 +9,9 @@ The harness is run many times on synthetic data where the truth is known.
   also run on CPCV predictions, and without the Clark-West adjustment (plain DM). Pure noise
   is also run in more settings, to check the spread of the test statistic.
 * **Strategies.** Timing rules on a panel of assets are compared with constant positions of
-  the same average exposure in each asset: SPA on per-period mean-variance utility, the
-  deflated Sharpe ratio of the best rule's active returns, and PBO across the rules.
+  the same average exposure in each asset, by their per-period mean-variance utility gains:
+  SPA and StepM on the gains, PBO across the rules, and the deflated Sharpe ratio of the
+  selected rule's gains and of its active returns.
 
 Pure noise must be flagged no more often than the nominal 5% allows, beyond Monte Carlo
 error. Injected signals of known strength (IC 0.05 and 0.10) measure the harness's real power.
@@ -42,7 +43,7 @@ from nvtrack.validation.forecast import clark_west_adjusted, diebold_mariano, ms
 from nvtrack.validation.metrics import mean_variance_utility, sharpe_ratio, strategy_returns
 from nvtrack.validation.pbo import probability_of_backtest_overfitting
 from nvtrack.validation.power import effective_observations, power_of
-from nvtrack.validation.spa import spa_test
+from nvtrack.validation.spa import spa_test, superior_models
 from nvtrack.validation.synthetic import ar1_noise, forward_returns, garch_t_returns, inject_signal
 
 WEEKLY_DRIFT = 0.002  # log return, about 10% a year
@@ -303,9 +304,19 @@ def exposure_rule(signal: np.ndarray, rule: Rule) -> np.ndarray:
 @dataclass(frozen=True)
 class StrategyTrial:
     spa_pvalue: float  # H0: no rule beats its exposure-matched constant positions
-    deflated_sharpe: float  # of the best rule's active returns
+    stepm_hit: bool  # StepM at 5% flags the informed rule (on pure noise: flags any rule)
+    dsr_gains: float  # deflated Sharpe ratio of the selected rule's utility gains
+    dsr_active: float  # and of its active returns
     pbo: float
-    best_is_signal: bool  # whether the best rule by active Sharpe is the informed one
+    best_is_signal: bool  # whether the selected rule (highest timing value) is the informed one
+
+
+def _deflated(series: np.ndarray, selected: int) -> float:
+    """DSR of column ``selected``, deflated for all the columns as trials."""
+    sharpes = np.nan_to_num([sharpe_ratio(series[:, j]) for j in range(series.shape[1])], nan=0.0)
+    return deflated_sharpe_from_returns(
+        series[:, selected], n_trials=series.shape[1], var_sharpe=float(np.var(sharpes, ddof=1))
+    )
 
 
 def strategy_trial(
@@ -328,9 +339,11 @@ def strategy_trial(
     with its own persistent signal per asset. With ``ic`` > 0 the first rule's signals have
     that correlation with each asset's next-week return; the other rules are pure noise.
 
-    Per period, a rule's active return and utility gain are averaged across assets: the
-    gain is its mean-variance utility minus that of constant positions with the same average
-    exposure in each asset."""
+    Per period, a rule's utility gain and active return are averaged across assets: its
+    mean-variance utility, and its return, minus those of constant positions with the same
+    average exposure in each asset. SPA, StepM and PBO use the gains, whose mean is the
+    timing value. The rule with the highest timing value is the one selected; its deflated
+    Sharpe ratio is computed on both series."""
     returns = np.expm1(_log_returns(n_periods + 1, n_assets, 1, correlation, seed))
     nxt = returns[1:]  # the week each signal row is used for
     signals = ar1_noise((n_periods, n_strategies, n_assets), persistence, seed + 2)
@@ -339,24 +352,28 @@ def strategy_trial(
         signals[:, 0] = ic * z + np.sqrt(1 - ic**2) * signals[:, 0]
     exposures = exposure_rule(signals, rule)
 
-    active = np.empty((n_periods, n_strategies))
     gain = np.empty((n_periods, n_strategies))
+    active = np.empty((n_periods, n_strategies))
     for j in range(n_strategies):
         w = exposures[:, j]
         timed = strategy_returns(nxt, w, cost=cost)
         constant = strategy_returns(nxt, np.broadcast_to(w.mean(axis=0), w.shape))
-        active[:, j] = (timed - constant).mean(axis=1)
         utility = mean_variance_utility(timed, gamma) - mean_variance_utility(constant, gamma)
         gain[:, j] = utility.mean(axis=1)
+        active[:, j] = (timed - constant).mean(axis=1)
 
-    spa = spa_test(np.zeros(n_periods), -gain, block_size=block_size, reps=reps, seed=seed)
-    sharpes = np.nan_to_num([sharpe_ratio(active[:, j]) for j in range(n_strategies)], nan=0.0)
-    best = int(np.argmax(sharpes))
-    dsr = deflated_sharpe_from_returns(
-        active[:, best], n_trials=n_strategies, var_sharpe=float(np.var(sharpes, ddof=1))
+    zero = np.zeros(n_periods)
+    spa = spa_test(zero, -gain, block_size=block_size, reps=reps, seed=seed)
+    superior = superior_models(zero, -gain, size=0.05, block_size=block_size, reps=reps, seed=seed)
+    best = int(np.argmax(gain.mean(axis=0)))
+    return StrategyTrial(
+        spa_pvalue=spa.consistent,
+        stepm_hit=(0 in superior) if ic else bool(superior),
+        dsr_gains=_deflated(gain, best),
+        dsr_active=_deflated(active, best),
+        pbo=probability_of_backtest_overfitting(gain, n_partitions).pbo,
+        best_is_signal=bool(ic) and best == 0,
     )
-    pbo = probability_of_backtest_overfitting(active, n_partitions).pbo
-    return StrategyTrial(spa.consistent, dsr, pbo, best_is_signal=bool(ic) and best == 0)
 
 
 def calibrate_strategies(*, n_sims: int, seed: int = 0, **kwargs) -> list[StrategyTrial]:
@@ -395,18 +412,21 @@ def _null_row(
 
 def _strategy_rows(trials_by_name: dict[str, list[StrategyTrial]]) -> list[str]:
     lines = [
-        "| Scenario | SPA p < 0.05 | DSR >= 0.95 | PBO <= 0.2 | Mean PBO "
-        "| Best rule is the informed one |",
-        "|---|---|---|---|---|---|",
+        "| Scenario | SPA p < 0.05 | StepM flags | DSR >= 0.95, gains "
+        "| DSR >= 0.95, active returns | PBO <= 0.2 | Mean PBO "
+        "| Selected rule is the informed one |",
+        "|---|---|---|---|---|---|---|---|",
     ]
     for name, trials in trials_by_name.items():
         spa = np.array([t.spa_pvalue for t in trials])
-        dsr = np.array([t.deflated_sharpe for t in trials])
+        stepm = np.mean([t.stepm_hit for t in trials])
+        gains = np.mean([t.dsr_gains >= 0.95 for t in trials])
+        active = np.mean([t.dsr_active >= 0.95 for t in trials])
         pbo = np.array([t.pbo for t in trials])
         informed = f"{np.mean([t.best_is_signal for t in trials]):.0%}" if "IC" in name else "n/a"
         lines.append(
-            f"| {name} | {_rate(spa)} | {np.mean(dsr >= 0.95):.1%} | {np.mean(pbo <= 0.2):.1%} "
-            f"| {pbo.mean():.2f} | {informed} |"
+            f"| {name} | {_rate(spa)} | {stepm:.1%} | {gains:.1%} | {active:.1%} "
+            f"| {np.mean(pbo <= 0.2):.1%} | {pbo.mean():.2f} | {informed} |"
         )
     return lines
 
@@ -514,8 +534,13 @@ def report(*, n_sims: int, strategy_sims: int, seed: int, quick: bool) -> str:
         "signal per asset (AR(1) noise, weekly persistence 0.9); in the IC rows the first "
         "rule's signals have that correlation with next week's return. Costs 10 bp per unit "
         "traded; gamma 3. Each rule is compared with constant positions of the same average "
-        "exposure in each asset. SPA: consistent p-value, 500 stationary-bootstrap draws, mean "
-        "block 8 weeks. DSR of the best rule's active returns, N = 20. PBO with S = 16."
+        "exposure in each asset, by its weekly utility gains (whose mean is the timing value). "
+        "SPA on the gains: consistent p-value, 500 stationary-bootstrap draws, mean block 8 "
+        "weeks. StepM at 5% on the same gains: the share of markets where it flags the "
+        "informed rule, or on pure noise any rule. The selected rule is the one with the "
+        "highest timing value; its DSR (N = 20) is shown on its gains and on its active "
+        "returns (its return minus the constant positions'). PBO of the gains' Sharpe ratios "
+        "with S = 16."
         + (
             ""
             if quick
@@ -560,15 +585,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--strategy-sims", type=int, default=200, help="strategy markets per row")
     parser.add_argument("--seed", type=int, default=20261215)
     parser.add_argument("--quick", action="store_true", help="smaller markets, for a fast look")
-    parser.add_argument("--out", help="also write the report to this file")
+    parser.add_argument("--out", help="write the report to this file (default: print it)")
     args = parser.parse_args(argv)
     text = report(
         n_sims=args.sims, strategy_sims=args.strategy_sims, seed=args.seed, quick=args.quick
     )
-    sys.stdout.write(text)
     if args.out:
         with open(args.out, "w", encoding="utf-8", newline="\n") as handle:
             handle.write(text)
+    else:  # as UTF-8 bytes: a redirected Windows console would otherwise use cp1252
+        sys.stdout.buffer.write(text.encode("utf-8"))
     return 0
 
 
