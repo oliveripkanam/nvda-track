@@ -353,4 +353,39 @@ Otherwise the site shows the historical frequency, labelled "no validated skill"
 
 ## 14. Amendments
 
-None yet. Each amendment will be dated and give its reason, and will say whether any affected result had been seen.
+Each amendment is dated, gives its reason, and says whether any affected result had been seen.
+
+### Amendment 1 (2026-12-15): implementation details, fixed before any model was fitted
+
+**Reason.** Writing the code (`nvtrack.experiment`, `nvtrack.strategies`, `nvtrack.model_report`) raised questions §1–§13 don't answer. They are settled here, before the first fit. Nothing above changes.
+
+**What had been seen.** No model had been fitted, and no forecast, skill or timing value had been seen. Only the U1 table's size and its missing values had been checked: 228,473 rows, 49 industries, 4,937 decisions from 1927-05-06 to 2021-12-17, and 772 rows without a complete label.
+
+1. **`har` needs enough rows.** An asset's `har` is fitted only if it has at least 143 training rows with a label. That is the number of labels the walk-forward's 156-date initial window holds (156 − 13). Otherwise the asset has no `har` forecast in that split, so the `+har` strategies don't score it there.
+2. **Rows without a complete label.** These are the last 12 decisions, and rows with a gap in the next 13 weeks.
+   - They can't train a model, but they still get forecasts and positions, scored on their weekly returns.
+   - For purging, their label is taken to end at the last session of the data.
+3. **Lag 2 (D4)** trades each decision's exposure one session later. Nothing is refitted, because the decision uses the same data.
+4. **Ties that §7.3 leaves open.** `naive` comes before `har`. For the displayed probabilities, the larger penalty wins a tie in mean CPCV log-loss.
+5. **D2's bootstrap** uses D1's block length (the longest Politis–White estimate among the 33 trials' weekly gains) and the same seed.
+6. **D5, read literally.**
+   - The mean model's Clark–West tests use walk-forward forecasts of `y_sr`.
+   - Its skill on each CPCV path is 1 − MSE(model) / MSE(training mean), on `y_sr`.
+   - For `ens` on PK or PKM, "the same model on P" is `ens` on P, with P's own parts.
+   - `har`'s skill on each path is on log `y_rv`, against log σ²_63.
+7. **The canaries** (§4.3).
+   - One generator, seeded 20261215, draws them in this order: i.i.d. N(0, 1) per row; one AR(1) per asset over the weekly decisions; one AR(1) over the decisions, shared by all assets.
+   - Each AR(1) starts from its stationary distribution and has unit variance.
+   - Ranks run from 1 (most important) among all the model's features. Tied features share their mean rank.
+   - "How far the forecasts move" is the mean absolute change in the walk-forward forecasts of `y_sr`, divided by their standard deviation.
+   - For `ens`, both parts are refitted and shown.
+8. **NVDA's development results** (§9) follow the rule §8.2 gives for the holdouts. The forecasts come from the U1 mean model of the latest walk-forward refit. `har` is fitted on NVDA's own rows (156 dates before its first forecast, then a refit every 52).
+9. **U4's calendar.** The regional files share one calendar of weekdays, which includes 330 US holidays.
+   - The T-bill rate is spread over that calendar (§2.1).
+   - The weekly decisions are the last session of each week in it.
+   - The M features' 63- and 252-session changes count its sessions.
+10. **LightGBM's 100-tree models** are the first 100 trees of the 300-tree fits. With one thread and fixed seeds that is exactly the same model, which the tests check. This only saves time.
+
+**Proof of timing.**
+- `PREREGISTRATION.md.ots` stamps v1 as committed in e9935c4 (SHA-256 `e67cfebef6431675066afafa61f22e5d550c07563d8c90a66a64135d6bf916b9`).
+- This amended text is stamped in `PREREGISTRATION.amendment-1.ots`. Check it with `ots verify -f PREREGISTRATION.md PREREGISTRATION.amendment-1.ots`.

@@ -12,8 +12,12 @@ Where things go (under the data directory):
   changes after publishing is dated from when it was first seen (``pit.store.upsert``).
 * ``prices/yahoo/<symbol>.parquet``: daily bars, replaced on each run because the provider
   back-adjusts history for splits and dividends.
-* ``u1/french49_daily_<weighting>.parquet``: the Ken French 49-industry panel, and
-  ``u1/french_factors_monthly.parquet``: the monthly factors with the T-bill return.
+* ``u1/french49_daily_<weighting>.parquet``: the Ken French 49-industry panel,
+  ``u1/french_factors_monthly.parquet``: the monthly factors with the T-bill return, and
+  ``u1/french_factors_daily_us.parquet``: the daily US market factor (U1's market context).
+* ``u4/french_factors_daily_<region>.parquet``: daily market factors of the developed
+  markets and three regions, universe U4. U4 is a holdout (docs/PREREGISTRATION.md): this
+  only stores it; ``nvtrack.universes`` refuses to read it until the holdout is opened.
 * ``raw/finra/shrtYYYYMMDD.parquet`` and ``raw/sec/``: parsed source files, kept so universes
   can be built later without downloading everything again.
 
@@ -138,6 +142,8 @@ def ingest_french(root: Path, client: Any = None, **_: Any) -> dict:
         write_parquet(frame, Path(root) / "u1" / f"french49_daily_{weighting}.parquet", index=True)
     factors = client.factors_monthly()
     write_parquet(factors, Path(root) / "u1" / "french_factors_monthly.parquet", index=True)
+    daily = client.factors_daily("us")
+    write_parquet(daily, Path(root) / "u1" / "french_factors_daily_us.parquet", index=True)
     panel = sections["value_weighted"]
     return {
         "industries": panel.shape[1],
@@ -145,7 +151,25 @@ def ingest_french(root: Path, client: Any = None, **_: Any) -> dict:
         "first": panel.index[0].date().isoformat(),
         "last": panel.index[-1].date().isoformat(),
         "factor_months": f"{factors.index[0]:%Y-%m} to {factors.index[-1]:%Y-%m}",
+        "us_factor_days": f"{daily.index[0].date()} to {daily.index[-1].date()}",
     }
+
+
+U4_REGIONS = ("developed", "europe", "japan", "asia_pacific_ex_japan")
+
+
+def ingest_markets(root: Path, client: Any = None, **_: Any) -> dict:
+    """The developed-market daily factor files (universe U4). Reports coverage only: U4 is
+    a holdout, so nothing here looks at its returns."""
+    client = client or french.FrenchClient()
+    summary = {}
+    for region in U4_REGIONS:
+        frame = client.factors_daily(region)
+        write_parquet(
+            frame, Path(root) / "u4" / f"french_factors_daily_{region}.parquet", index=True
+        )
+        summary[region] = f"{len(frame)} days {frame.index[0].date()}..{frame.index[-1].date()}"
+    return summary
 
 
 def price_path(root: Path, symbol: str, kind: str = "bars") -> Path:
@@ -199,6 +223,7 @@ SOURCES: dict[str, Callable[..., dict]] = {
     "fred": ingest_fred,
     "finra": ingest_finra,
     "french": ingest_french,
+    "markets": ingest_markets,
     "prices": ingest_prices,
     "sec": ingest_sec,
 }

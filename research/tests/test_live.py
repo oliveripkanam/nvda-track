@@ -53,6 +53,15 @@ def test_french_monthly_factors():
     assert factors["RF"].between(-0.01, 0.02).all()  # monthly T-bill return, decimals
 
 
+@pytest.mark.parametrize("region", ["us", "developed", "europe", "japan", "asia_pacific_ex_japan"])
+def test_french_daily_market_factors(region):
+    factors = french.FrenchClient().factors_daily(region)
+    start = "1926-07-01" if region == "us" else "1990-07-02"
+    assert factors.index[0] == pd.Timestamp(start)
+    assert factors.index[-1] >= recent(200)
+    assert factors["RF"].between(-0.001, 0.001).all()  # daily T-bill return, decimals
+
+
 def test_yahoo_nvda_daily_bars():
     data = yahoo.YahooClient().daily("NVDA", recent(40))
     bars = data.bars

@@ -1,10 +1,17 @@
 """Research universes (PLAN.md §7.2) as daily total returns, and the daily risk-free rate.
 
-* U1: the Ken French 49 industry portfolios (value-weighted), daily since July 1926.
-* U3: NVDA, from Yahoo's split- and dividend-adjusted close.
+* U1: the Ken French 49 industry portfolios (value-weighted), daily since July 1926. Market
+  context: the US market (``u1_market``).
+* U3: NVDA, from Yahoo's split- and dividend-adjusted close. Market context: SPY.
+* U4: the European, Japanese and Asia Pacific ex Japan market portfolios, daily since July
+  1990 in US dollars; market context: developed markets. The markets holdout (H2): only
+  ``python -m nvtrack.holdout`` opens it (``u4`` refuses otherwise).
 
 U2, the point-in-time semiconductor universe, needs delisted prices from Tiingo (a free
 account) and isn't built yet.
+
+Market returns are the factor files' ``Mkt-RF`` plus the daily T-bill rate, the monthly rate
+spread over each month's sessions of the asset's own file (docs/PREREGISTRATION.md §2.1).
 
 Everything after ``DEVELOPMENT_END`` is the time holdout (§7.3), opened once after the
 pre-registration. ``development`` cuts a frame off there; apply it before computing anything.
@@ -46,14 +53,30 @@ def u1_sessions(root: str | Path | None = None) -> pd.DatetimeIndex:
     return pd.DatetimeIndex(u1_returns(root).index)
 
 
+def _stored(path: Path, source: str) -> pd.DataFrame:
+    if not path.exists():
+        raise FileNotFoundError(f"{path} is missing: run python -m nvtrack.ingest {source}")
+    return pd.read_parquet(path)
+
+
+def _monthly_risk_free(root: str | Path | None) -> pd.Series:
+    return _stored(_root(root) / "u1" / "french_factors_monthly.parquet", "french")["RF"]
+
+
 def risk_free(root: str | Path | None = None) -> pd.Series:
     """Daily T-bill return on the industry file's sessions, from the monthly factors file.
     Sessions in months the factors file doesn't reach yet are dropped."""
-    path = _root(root) / "u1" / "french_factors_monthly.parquet"
-    if not path.exists():
-        raise FileNotFoundError(f"{path} is missing: run python -m nvtrack.ingest french")
-    monthly = pd.read_parquet(path)["RF"]
-    return french.daily_risk_free(monthly, u1_sessions(root)).dropna()
+    return french.daily_risk_free(_monthly_risk_free(root), u1_sessions(root)).dropna()
+
+
+def u1_market(root: str | Path | None = None) -> pd.Series:
+    """The US market's daily total return on U1's sessions (where the T-bill rate is known):
+    ``Mkt-RF`` from the daily factors file plus ``risk_free``."""
+    factors = _stored(_root(root) / "u1" / "french_factors_daily_us.parquet", "french")
+    if not factors.index.equals(u1_sessions(root)):
+        raise ValueError("the US factors file and the industry file have different sessions")
+    rf = risk_free(root)
+    return (factors["Mkt-RF"].reindex(rf.index) + rf).rename("market")
 
 
 def price_returns(symbol: str, root: str | Path | None = None) -> pd.Series:
@@ -77,3 +100,45 @@ def price_returns(symbol: str, root: str | Path | None = None) -> pd.Series:
 def u3_returns(root: str | Path | None = None) -> pd.DataFrame:
     """NVDA's daily total returns as a one-column panel."""
     return price_returns("NVDA", root).to_frame()
+
+
+def u3_market(root: str | Path | None = None) -> pd.Series:
+    """SPY's daily total return, NVDA's market context."""
+    return price_returns("SPY", root).rename("market")
+
+
+# --- U4: the markets holdout ---------------------------------------------------------------
+
+U4_REGIONS = ("europe", "japan", "asia_pacific_ex_japan")
+U4_CONTEXT = "developed"
+
+
+class HoldoutLocked(RuntimeError):
+    """Holdout data were asked for before the holdout was opened."""
+
+
+def u4(
+    root: str | Path | None = None, *, opened: bool = False
+) -> tuple[pd.DataFrame, pd.Series, pd.Series]:
+    """U4's daily total returns (one column per region), the daily T-bill rate on its
+    sessions, and the developed-markets return (its market context). Every region file
+    shares one calendar of weekdays; sessions in months without a T-bill rate are dropped.
+
+    U4 is the markets holdout: this refuses unless ``opened``, which only the holdout runner
+    passes."""
+    if not opened:
+        raise HoldoutLocked("U4 is the markets holdout; only python -m nvtrack.holdout opens it")
+    files = {
+        region: _stored(_root(root) / "u4" / f"french_factors_daily_{region}.parquet", "markets")
+        for region in (*U4_REGIONS, U4_CONTEXT)
+    }
+    sessions = pd.DatetimeIndex(files[U4_CONTEXT].index)
+    for region, frame in files.items():
+        if not frame.index.equals(sessions):
+            raise ValueError(f"{region}: the regional files must share one calendar")
+    rf = french.daily_risk_free(_monthly_risk_free(root), sessions).dropna()
+    daily = pd.DataFrame(
+        {region: files[region]["Mkt-RF"].reindex(rf.index) + rf for region in U4_REGIONS}
+    )
+    market = (files[U4_CONTEXT]["Mkt-RF"].reindex(rf.index) + rf).rename("market")
+    return daily, rf, market

@@ -115,3 +115,39 @@ def test_rebuild_removes_only_that_sources_datasets(tmp_path):
     ingest.rebuild(tmp_path, "fred")
     assert not store.dataset_path("fred", tmp_path).exists()
     assert store.dataset_path("finra_short_interest", tmp_path).exists()
+
+
+class FakeFrench:
+    def __init__(self) -> None:
+        self.regions: list[str] = []
+
+    def industries_49_daily(self) -> dict[str, pd.DataFrame]:
+        days = pd.to_datetime(["1926-07-01", "1926-07-02"]).as_unit("us")
+        frame = pd.DataFrame({"Agric": [0.01, 0.02], "Chips": [0.0, -0.01]}, index=days)
+        return {"value_weighted": frame, "equal_weighted": frame}
+
+    def factors_monthly(self) -> pd.DataFrame:
+        months = pd.to_datetime(["1926-07-01"]).as_unit("us")
+        return pd.DataFrame({"Mkt-RF": [0.03], "SMB": [0.0], "HML": [0.0], "RF": [0.002]}, months)
+
+    def factors_daily(self, region: str) -> pd.DataFrame:
+        self.regions.append(region)
+        start = "1926-07-01" if region == "us" else "1990-07-02"
+        days = pd.bdate_range(start, periods=3).as_unit("us")
+        return pd.DataFrame({"Mkt-RF": 0.001, "SMB": 0.0, "HML": 0.0, "RF": 0.0001}, index=days)
+
+
+def test_french_ingest_stores_the_us_daily_market_factor(tmp_path):
+    summary = ingest.ingest_french(tmp_path, FakeFrench())
+    assert summary["us_factor_days"] == "1926-07-01 to 1926-07-05"
+    stored = pd.read_parquet(tmp_path / "u1" / "french_factors_daily_us.parquet")
+    assert len(stored) == 3 and list(stored.columns) == ["Mkt-RF", "SMB", "HML", "RF"]
+
+
+def test_markets_ingest_stores_each_region_and_reports_coverage_only(tmp_path):
+    client = FakeFrench()
+    summary = ingest.ingest_markets(tmp_path, client)
+    assert client.regions == list(ingest.U4_REGIONS)
+    assert summary["japan"] == "3 days 1990-07-02..1990-07-04"
+    for region in ingest.U4_REGIONS:
+        assert (tmp_path / "u4" / f"french_factors_daily_{region}.parquet").exists()

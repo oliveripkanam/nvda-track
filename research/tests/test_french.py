@@ -119,3 +119,47 @@ def test_client_downloads_the_monthly_factors():
         french.URL_FACTORS_MONTHLY, body=zipped({"F-F_Research_Data_Factors.csv": FACTORS})
     )
     assert len(french.FrenchClient().factors_monthly()) == 3
+
+
+# Synthetic daily factors file in the library's layout.
+DAILY_FACTORS = """This file was created using the 202610 Bloomberg database.
+Missing data are indicated by -99.99.
+
+,Mkt-RF,SMB,HML,RF
+19900702,   0.51,  -0.12,   0.20,   0.03
+19900703, -99.99,   0.10,  -0.05,   0.03
+19900704,  -1.25,   0.04,   0.11,   0.03
+
+Copyright 2026 Eugene F. Fama and Kenneth R. French
+"""
+
+
+def test_daily_factors_convert_percent_and_missing_codes():
+    factors = french.parse_daily_factors(DAILY_FACTORS)
+    assert list(factors.columns) == ["Mkt-RF", "SMB", "HML", "RF"]
+    assert list(factors.index) == list(pd.to_datetime(["1990-07-02", "1990-07-03", "1990-07-04"]))
+    assert factors.loc[pd.Timestamp("1990-07-04"), "Mkt-RF"] == pytest.approx(-0.0125)
+    assert np.isnan(factors.loc[pd.Timestamp("1990-07-03"), "Mkt-RF"])
+    assert str(factors.index.dtype) == "datetime64[us]"
+
+
+def test_daily_factors_reject_bad_files():
+    with pytest.raises(ValueError, match="malformed"):
+        french.parse_daily_factors(DAILY_FACTORS.replace("19900702,   0.51,", "19900702,,"))
+    with pytest.raises(ValueError, match="columns"):
+        french.parse_daily_factors(DAILY_FACTORS.replace(",Mkt-RF,", ",Mkt,", 1))
+    with pytest.raises(ValueError, match="increasing"):
+        french.parse_daily_factors(DAILY_FACTORS.replace("19900703", "19900702"))
+    with pytest.raises(ValueError, match="no daily rows"):
+        french.parse_daily_factors(",Mkt-RF,SMB,HML,RF\nend\n")
+
+
+@responses.activate
+def test_client_downloads_daily_factors_by_region():
+    for name in french.DAILY_FACTOR_FILES.values():
+        responses.get(french._FTP + name, body=zipped({"x.csv": DAILY_FACTORS}))
+    client = french.FrenchClient()
+    for region in french.DAILY_FACTOR_FILES:
+        assert len(client.factors_daily(region)) == 3
+    with pytest.raises(ValueError, match="unknown region"):
+        client.factors_daily("mars")

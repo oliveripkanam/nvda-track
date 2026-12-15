@@ -1,9 +1,12 @@
-"""Kenneth R. French Data Library: 49 industry portfolios, daily returns since July 1926, and
-the monthly Fama-French factors with the 1-month T-bill return.
+"""Kenneth R. French Data Library: 49 industry portfolios, daily returns since July 1926; the
+monthly Fama-French factors with the 1-month T-bill return; and daily market factors for the
+US (since July 1926) and for developed-market regions (since July 1990, in US dollars).
 
 Universe U1 in PLAN.md: a long, survivorship-free panel (it includes "Chips", semiconductors)
-for testing timing rules far outside NVDA's own history. The files give returns in percent;
-they are converted to decimals here, and -99.99 / -999 mark missing values.
+for testing timing rules far outside NVDA's own history. The daily US market factor is U1's
+market context; the regional files make universe U4, the markets holdout of
+docs/PREREGISTRATION.md. The files give returns in percent; they are converted to decimals
+here, and -99.99 / -999 mark missing values.
 
 The risk-free rate comes from the monthly file. The daily factors file spreads it over each
 month's trading days but rounds the result to 0.01% a day, an error of up to about 1.3% a
@@ -31,6 +34,15 @@ URL_49_INDUSTRIES_DAILY = (
 URL_FACTORS_MONTHLY = (
     "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/F-F_Research_Data_Factors_CSV.zip"
 )
+_FTP = "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/"
+# daily market-factor files: US (CRSP) and developed-market regions (Bloomberg)
+DAILY_FACTOR_FILES = {
+    "us": "F-F_Research_Data_Factors_daily_CSV.zip",
+    "developed": "Developed_3_Factors_Daily_CSV.zip",
+    "europe": "Europe_3_Factors_Daily_CSV.zip",
+    "japan": "Japan_3_Factors_Daily_CSV.zip",
+    "asia_pacific_ex_japan": "Asia_Pacific_ex_Japan_3_Factors_Daily_CSV.zip",
+}
 FACTOR_COLUMNS = ["Mkt-RF", "SMB", "HML", "RF"]
 SECTION_TITLES = {
     "average value weighted returns": "value_weighted",
@@ -124,6 +136,35 @@ def parse_monthly_factors(text: str) -> pd.DataFrame:
     return pd.DataFrame(rows, index=index, columns=columns, dtype="float64") / 100.0
 
 
+def parse_daily_factors(text: str) -> pd.DataFrame:
+    """Parse a daily factors file into decimals (Mkt-RF, SMB, HML, RF) indexed by date, NaN
+    where the library marks a value missing. Only the first table is read."""
+    lines = text.splitlines()
+    start = next((i for i, line in enumerate(lines) if line.strip().startswith(",")), None)
+    if start is None:
+        raise ValueError("no header row found")
+    columns = [c.strip() for c in lines[start].split(",")][1:]
+    if columns != FACTOR_COLUMNS:
+        raise ValueError(f"unexpected factor columns: {columns}")
+    dates: list[str] = []
+    rows: list[list[float]] = []
+    for line in lines[start + 1 :]:
+        cells = [c.strip() for c in line.split(",")]
+        if not _is_date(cells[0]):
+            break
+        if len(cells) != len(columns) + 1 or "" in cells:
+            raise ValueError(f"malformed factor row: {line!r}")
+        dates.append(cells[0])
+        rows.append([float(c) for c in cells[1:]])
+    if not dates:
+        raise ValueError("no daily rows found")
+    index = pd.DatetimeIndex(pd.to_datetime(dates, format="%Y%m%d"), name="date").as_unit(UNIT)
+    if not (index.is_unique and index.is_monotonic_increasing):
+        raise ValueError("factor dates are not strictly increasing")
+    frame = pd.DataFrame(rows, index=index, columns=columns, dtype="float64")
+    return frame.mask(frame.isin(MISSING_CODES)) / 100.0
+
+
 def daily_risk_free(monthly_rf: pd.Series, sessions: pd.DatetimeIndex) -> pd.Series:
     """Each month's T-bill return spread evenly, with compounding, over that month's sessions:
     (1 + rf) ** (1 / sessions in the month) - 1. ``sessions`` must hold every session of each
@@ -148,3 +189,11 @@ class FrenchClient:
     def factors_monthly(self) -> pd.DataFrame:
         response = self.http.get(URL_FACTORS_MONTHLY)
         return parse_monthly_factors(read_zip_text(response.content))
+
+    def factors_daily(self, region: str) -> pd.DataFrame:
+        """One of ``DAILY_FACTOR_FILES``: "us", "developed", "europe", "japan" or
+        "asia_pacific_ex_japan"."""
+        if region not in DAILY_FACTOR_FILES:
+            raise ValueError(f"unknown region {region!r}")
+        response = self.http.get(_FTP + DAILY_FACTOR_FILES[region])
+        return parse_daily_factors(read_zip_text(response.content))
