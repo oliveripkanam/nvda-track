@@ -35,3 +35,25 @@ jobs:
           ruff format --check .
       - name: Test (offline; live checks run with `pytest -m live`)
         run: pytest
+
+  # the website's database (supabase/): a local copy with the migrations, and its pgTAP tests
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SUPABASE_TELEMETRY_DISABLED: "1"
+      DO_NOT_TRACK: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: 3.6.0
+      - name: Start the database with the migrations (Postgres and Auth only)
+        run: |
+          supabase init < /dev/null
+          supabase start -x logflare,vector,kong,mailpit,realtime,postgrest \
+            -x storage-api,imgproxy,edge-runtime,postgres-meta,studio,supavisor < /dev/null
+      - name: Test the privileges, row-level security and the ledger
+        run: supabase test db
