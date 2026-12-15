@@ -10,9 +10,10 @@ The design, evidence and validation plan are in [PLAN.md](PLAN.md).
 
 ## Status
 
-- **Done:** project scaffold (Phase 0) and the first batch of Phase 1: the point-in-time
-  store and connectors for five sources.
-- **Not yet:** models, signals, the validation harness, alerts and the website.
+- **Done:** project scaffold (Phase 0). Phase 1 for the five sources that need no account:
+  the point-in-time store, connectors, a full-history download and a data-quality report.
+- **Not yet:** the sources that need free accounts (Tiingo, Alpaca), the validation harness,
+  models, alerts and the website.
 
 ## Layout
 
@@ -23,6 +24,8 @@ research/nvtrack/
   marketcal.py     NYSE calendar and the rules for when data counts as public
   pit/             point-in-time store: every value carries the moment it became public
   connectors/      SEC EDGAR, FRED, FINRA short interest, Ken French library, Yahoo prices
+  ingest.py        downloads every source into the local data folder
+  quality.py       data-quality checks and the coverage report
 research/tests/    offline tests on synthetic data, plus opt-in live checks
 ```
 
@@ -38,6 +41,15 @@ pip install -e . --no-deps
 pytest                            # offline tests
 pytest -m live                    # checks the real data sources are reachable and unchanged
 ```
+
+## Data
+
+```
+python -m nvtrack.ingest          # download everything (about 230 MB, a few minutes)
+python -m nvtrack.quality         # check it; writes data/reports/coverage.md
+```
+
+SEC data needs `NVTRACK_SEC_USER_AGENT` (below); without it that source is skipped.
 
 ## Settings
 

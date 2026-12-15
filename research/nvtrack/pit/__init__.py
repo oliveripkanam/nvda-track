@@ -11,6 +11,7 @@ from nvtrack.pit.store import (
     load,
     normalize,
     save,
+    stamp_silent_revisions,
     upsert,
 )
 
@@ -25,5 +26,6 @@ __all__ = [
     "load",
     "normalize",
     "save",
+    "stamp_silent_revisions",
     "upsert",
 ]

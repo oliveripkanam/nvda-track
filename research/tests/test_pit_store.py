@@ -152,3 +152,60 @@ def test_dataset_names_and_missing_files():
         store.dataset_path("../outside", root="x")
     with pytest.raises(FileNotFoundError):
         store.load("does_not_exist", root="nowhere")
+
+
+# --- values a source changes after publishing -------------------------------------------------
+
+SEEN = ts("2026-12-15 10:00")
+
+
+def fred_row(value: float, available_at: str = "2026-11-25 22:00", ref: str = "fred:VIXCLS"):
+    return ("FRED", "VIXCLS", "2026-11-24", value, available_at, ref)
+
+
+def test_unchanged_redownload_adds_nothing(tmp_path):
+    store.upsert(frame([fred_row(20.5)]), "fred", root=tmp_path, seen_at=SEEN)
+    fresh = store.stamp_silent_revisions(
+        store.load("fred", tmp_path), frame([fred_row(20.5)]), SEEN
+    )
+    assert fresh.empty
+    assert len(store.upsert(frame([fred_row(20.5)]), "fred", root=tmp_path, seen_at=SEEN)) == 1
+
+
+def test_silently_changed_value_is_dated_when_first_seen(tmp_path):
+    store.upsert(frame([fred_row(20.5)]), "fred", root=tmp_path, seen_at=ts("2026-11-26"))
+    stored = store.upsert(frame([fred_row(21.0)]), "fred", root=tmp_path, seen_at=SEEN)
+    assert len(stored) == 2
+    assert store.as_of(stored, ts("2026-12-01"))["value"].tolist() == [20.5]
+    assert store.as_of(stored, SEEN)["value"].tolist() == [21.0]
+
+
+def test_a_value_changed_back_is_recorded_again(tmp_path):
+    store.upsert(frame([fred_row(20.5)]), "fred", root=tmp_path, seen_at=ts("2026-11-26"))
+    store.upsert(frame([fred_row(21.0)]), "fred", root=tmp_path, seen_at=ts("2026-12-01"))
+    stored = store.upsert(frame([fred_row(20.5)]), "fred", root=tmp_path, seen_at=SEEN)
+    assert store.as_of(stored, ts("2026-12-02"))["value"].tolist() == [21.0]
+    assert store.as_of(stored, SEEN)["value"].tolist() == [20.5]
+
+
+def test_a_later_rule_time_is_kept_and_new_keys_keep_their_rule_time(tmp_path):
+    store.upsert(frame([fred_row(20.5)]), "fred", root=tmp_path, seen_at=ts("2026-11-26"))
+    later = fred_row(21.0, available_at="2026-12-20 22:00")  # rule time after the download
+    other_day = ("FRED", "VIXCLS", "2026-11-25", 19.0, "2026-11-27 22:00", "fred:VIXCLS")
+    fresh = store.stamp_silent_revisions(
+        store.load("fred", tmp_path), frame([later, other_day]), SEEN
+    )
+    assert sorted(fresh["available_at"]) == [ts("2026-11-27 22:00"), ts("2026-12-20 22:00")]
+
+
+def test_a_new_source_ref_is_a_new_report_not_a_revision(tmp_path):
+    # e.g. a later SEC filing re-reporting a value: it carries its own publication time
+    store.upsert(frame([fred_row(20.5, ref="filing-1")]), "x", root=tmp_path, seen_at=SEEN)
+    refiled = fred_row(19.0, available_at="2026-12-10 21:00", ref="filing-2")
+    fresh = store.stamp_silent_revisions(store.load("x", tmp_path), frame([refiled]), SEEN)
+    assert fresh["available_at"].tolist() == [ts("2026-12-10 21:00")]
+
+
+def test_conflicting_values_in_one_download_collapse_to_the_largest():
+    fresh = store.stamp_silent_revisions(store.empty(), frame([fred_row(1.0), fred_row(2.0)]), SEEN)
+    assert fresh["value"].tolist() == [2.0]

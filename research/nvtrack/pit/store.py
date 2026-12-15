@@ -143,11 +143,58 @@ def load(name: str, root: str | Path | None = None) -> pd.DataFrame:
     return normalize(pd.read_parquet(path))
 
 
-def upsert(df: pd.DataFrame, name: str, root: str | Path | None = None) -> pd.DataFrame:
-    """Merge new rows into a stored dataset; identical rows are kept once. Idempotent."""
-    new = normalize(df)
+def stamp_silent_revisions(stored: pd.DataFrame, new: pd.DataFrame, seen_at: Any) -> pd.DataFrame:
+    """Prepare a fresh download for merging, so a quietly changed value can't leak backwards.
+
+    Sources are re-downloaded in full, and each row's ``available_at`` comes from a rule (for
+    example, the acceptance time of the filing that reported it). If a source later changes a
+    value it had already published under the same ``source_ref``, the rule would date the new
+    value back to the original publication. Such rows get ``available_at = max(rule, seen_at)``.
+
+    Rows whose value equals the latest stored value for the same key and ``source_ref`` are
+    dropped as already stored. Rows for a key and ``source_ref`` never stored keep their rule
+    time: a first download is assumed to show the value as first published. Several values
+    for one key and ``source_ref`` in a single download are reduced to the largest, which is
+    also the one ``as_of`` would pick.
+    """
+    seen = _utc(seen_at)
+    fresh = normalize(new)
+    group = [*KEY, "source_ref"]
+    fresh = fresh.sort_values([*group, "value"]).drop_duplicates(subset=group, keep="last")
+    if stored.empty or fresh.empty:
+        return fresh.reset_index(drop=True)
+    previous = (
+        stored.sort_values([*group, "available_at", "value"])
+        .drop_duplicates(subset=group, keep="last")[[*group, "value"]]
+        .rename(columns={"value": "_stored"})
+    )
+    merged = fresh.merge(previous, on=group, how="left", validate="one_to_one")
+    known = merged["_stored"].notna()
+    same = known & (merged["value"] == merged["_stored"])
+    changed = known & ~same
+    merged["available_at"] = merged["available_at"].where(
+        ~changed | (merged["available_at"] >= seen), seen
+    )
+    return normalize(merged.loc[~same].drop(columns="_stored"))
+
+
+def upsert(
+    df: pd.DataFrame,
+    name: str,
+    root: str | Path | None = None,
+    *,
+    seen_at: Any = None,
+) -> pd.DataFrame:
+    """Merge new rows into a stored dataset; identical rows are kept once. Idempotent.
+
+    Pass ``seen_at`` (the download time) when ``df`` is a fresh full download, so that values
+    the source changed after publishing are dated from when they were first seen
+    (see :func:`stamp_silent_revisions`).
+    """
     path = dataset_path(name, root)
-    combined = pd.concat([load(name, root), new], ignore_index=True) if path.exists() else new
+    stored = load(name, root) if path.exists() else empty()
+    new = normalize(df) if seen_at is None else stamp_silent_revisions(stored, df, seen_at)
+    combined = pd.concat([stored, new], ignore_index=True) if len(stored) else new
     combined = combined.drop_duplicates(subset=_ORDER, keep="first")
     combined = combined.sort_values(_ORDER).reset_index(drop=True)
     save(combined, name, root)

@@ -84,6 +84,35 @@ def test_missing_columns_raise():
         finra.parse_short_interest("symbolCode|settlementDate\nTEST|2026-11-30\n")
 
 
+def test_literal_quotes_in_unquoted_files_are_kept():
+    # The real 2018-03-29 file has the issue name "ELEMENTS ""Dogs of the Dow"" (unbalanced).
+    name = '"ELEMENTS ""Dogs of the Dow""'
+    text = unquoted().replace("Demo Inc", name)
+    row = finra.parse_short_interest(text).set_index("symbol").loc["DEMO"]
+    assert row["issue_name"] == name
+    assert row["short_interest"] == 200.0
+
+
+def test_escaped_quotes_in_quoted_files_are_unescaped():
+    text = quoted().replace('"Demo Inc"', '"ELEMENTS ""Dogs"" ETN"')
+    row = finra.parse_short_interest(text).set_index("symbol").loc["DEMO"]
+    assert row["issue_name"] == 'ELEMENTS "Dogs" ETN'
+
+
+@pytest.mark.parametrize("make", [unquoted, quoted])
+def test_rows_with_the_wrong_number_of_fields_raise(make):
+    lines = make().splitlines()
+    with pytest.raises(ValueError, match="wrong number of fields at lines \\[2\\]"):
+        finra.parse_short_interest("\n".join([lines[0], lines[1] + "|extra", lines[2]]))
+    with pytest.raises(ValueError, match="wrong number of fields at lines \\[3\\]"):
+        finra.parse_short_interest("\n".join([lines[0], lines[1], lines[2].rsplit("|", 1)[0]]))
+
+
+def test_unparseable_stored_fields_raise():
+    with pytest.raises(ValueError):
+        finra.parse_short_interest(unquoted().replace("|1500|", "|n/a|"))
+
+
 @pytest.mark.parametrize(
     ("start", "end", "expected"),
     [

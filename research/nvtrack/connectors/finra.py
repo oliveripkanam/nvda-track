@@ -19,6 +19,7 @@ corrections (``revisionFlag``) made after first publication. Symbols can change 
 
 from __future__ import annotations
 
+import csv
 import io
 from collections.abc import Iterable
 from typing import Any
@@ -76,9 +77,39 @@ NUMERIC = (
 PIT_FIELDS = ("short_interest", "avg_daily_volume", "days_to_cover")
 
 
+def _unquote(values: pd.Series) -> pd.Series:
+    unwrapped = values.str.replace(r'^"(.*)"$', r"\1", regex=True)
+    return unwrapped.str.replace('""', '"', regex=False)
+
+
 def parse_short_interest(text: str) -> pd.DataFrame:
-    """Parse one short-interest file (quoted or unquoted)."""
-    frame = pd.read_csv(io.StringIO(text), sep="|", dtype=str, keep_default_na=False)
+    """Parse one short-interest file.
+
+    Newer files quote every non-empty field. Older ones don't, and their issue names can hold
+    literal quote characters (e.g. ``"ELEMENTS ""Dogs of the Dow""`` in the 2018-03-29 file).
+    So quote characters are never special while splitting on ``|``; for quoted files they are
+    stripped afterwards. Every line must have the header's number of fields, because pandas
+    would otherwise pad short rows or shift columns on long ones without complaint.
+    """
+    text = text.lstrip("﻿")
+    lines = [line for line in text.splitlines() if line.strip()]
+    if not lines:
+        raise ValueError("empty short-interest file")
+    expected = lines[0].count("|")
+    bad = [n for n, line in enumerate(lines[1:], start=2) if line.count("|") != expected]
+    if bad:
+        raise ValueError(f"short-interest rows with the wrong number of fields at lines {bad[:5]}")
+    frame = pd.read_csv(
+        io.StringIO("\n".join(lines)),
+        sep="|",
+        dtype=str,
+        keep_default_na=False,
+        quoting=csv.QUOTE_NONE,
+        index_col=False,
+    )
+    if lines[0].startswith('"'):
+        frame.columns = _unquote(pd.Series(frame.columns, dtype="str")).tolist()
+        frame = frame.apply(_unquote)
     frame.columns = [str(c).strip() for c in frame.columns]
     missing = [c for c in REQUIRED if c not in frame.columns]
     if missing:
@@ -88,8 +119,9 @@ def parse_short_interest(text: str) -> pd.DataFrame:
         frame[column] = frame[column].str.strip()
     for column in NUMERIC:
         if column in frame.columns:
-            raw = frame[column]
-            frame[column] = pd.to_numeric(raw.where(raw != ""), errors="coerce").astype("float64")
+            raw = frame[column].where(frame[column] != "")
+            strict = "raise" if column in PIT_FIELDS else "coerce"  # stored fields must parse
+            frame[column] = pd.to_numeric(raw, errors=strict).astype("float64")
     frame["settlement_date"] = pd.to_datetime(
         frame["settlement_date"], format="%Y-%m-%d"
     ).dt.as_unit(UNIT)
@@ -160,7 +192,7 @@ class FinraClient:
         response = self.http.get_or_none(SI_URL.format(date=date))
         if response is None:
             return None
-        frame = parse_short_interest(response.content.decode("utf-8", errors="replace"))
+        frame = parse_short_interest(response.content.decode("utf-8-sig", errors="replace"))
         if (frame["settlement_date"] != date).any():
             raise ValueError(f"file for {date.date()} contains other settlement dates")
         return frame
