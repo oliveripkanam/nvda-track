@@ -20,8 +20,10 @@ The design, evidence and validation plan are in [PLAN.md](PLAN.md).
   ([docs/PREREGISTRATION.md](docs/PREREGISTRATION.md), timestamped with OpenTimestamps).
 - **In progress:** Phase 5, the pre-registered models on the development data. The code is
   done; the run happens on GitHub Actions and writes [docs/models.md](docs/models.md).
+  Phase 6, the one-time holdout test: the runner is written and tested on synthetic markets;
+  it runs once phase 5's results are committed.
 - **Not yet:** the sources that need free accounts (Tiingo, Alpaca), and with them the
-  semiconductor universe (U2); the holdout test, alerts and the website.
+  semiconductor universe (U2); alerts and the website.
 
 ## Layout
 
@@ -46,6 +48,7 @@ research/nvtrack/
   models.py, decision.py, strategies.py  the model menu, forecasts to positions, the trials
   experiment.py    CPCV and walk-forward fitting, in parallel processes
   model_report.py  the development run: selection, criteria D1-D6 and the report
+  holdout.py       the one-time holdout test (H-a to H-d) and the routing decision
   snapshot.py      digests of the downloaded data, so later runs can prove they used the same
 research/tests/    offline tests on synthetic data, plus opt-in live checks
 docs/              generated reports with summary statistics only, never data
@@ -62,7 +65,7 @@ python -m venv .venv
 .venv\Scripts\activate            # Windows; macOS/Linux: source .venv/bin/activate
 pip install -r requirements-lock.txt
 pip install -e . --no-deps
-pytest                            # offline tests (about 15 s)
+pytest                            # offline tests (about a minute)
 pytest -m "not live and not slow" # the same without the synthetic calibration runs
 pytest -m live                    # checks the real data sources are reachable and unchanged
 ```
@@ -88,8 +91,13 @@ report, its machine-readable results, the trial registry and the data's digests:
 
 ```
 gh workflow run research.yml -f step=development   # phase 5: writes docs/models.md
+gh workflow run research.yml -f step=holdout       # phase 6, once: writes docs/holdout.md
 gh run watch                                       # follow it
 ```
+
+Each step runs once. The holdout step uses the development run's data from the Actions cache,
+which GitHub deletes after 7 days without use, so it must run within 7 days of the development
+run.
 
 FRED refuses its keyless download from GitHub's servers, so the workflow needs a free FRED API
 key ([get one](https://fredaccount.stlouisfed.org/apikeys)) stored as the repository secret

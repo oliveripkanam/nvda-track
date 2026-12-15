@@ -3,6 +3,7 @@ name: research
 # Heavy research runs on GitHub's servers, started by hand:
 #
 #   gh workflow run research.yml -f step=development
+#   gh workflow run research.yml -f step=holdout
 #   gh workflow run research.yml -f step=stamp -f label=amendment-2
 #   gh workflow run research.yml -f step=upgrade-stamps
 #
@@ -13,6 +14,12 @@ name: research
 # servers, so this needs the repository secret FRED_API_KEY: a free key from
 # https://fredaccount.stlouisfed.org/apikeys. Only the download step sees it, and GitHub
 # masks it in the logs.
+#
+# holdout: opens the holdouts, once, after the development results are committed
+# (docs/PREREGISTRATION.md, amendment 2). It restores the development run's data from the
+# cache that docs/results/data_snapshot.json names and never downloads anything. GitHub
+# deletes a cache that hasn't been used for 7 days, so this must run within 7 days of the
+# development run.
 #
 # stamp: timestamps docs/PREREGISTRATION.md as it stands with OpenTimestamps, as
 # docs/PREREGISTRATION.<label>.ots. upgrade-stamps: once Bitcoin has confirmed them, adds the
@@ -26,6 +33,7 @@ on:
         type: choice
         options:
           - development
+          - holdout
           - stamp
           - upgrade-stamps
         default: development
@@ -61,6 +69,14 @@ jobs:
             exit 1
           fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check that development hasn't run yet
+        run: |
+          # its report is published whatever the outcome (docs/PREREGISTRATION.md §9); a second
+          # run, on newly downloaded data, would replace it
+          if [[ -e docs/results/development.json ]]; then
+            echo "::error::The development step ran already: its results are in docs/models.md."
+            exit 1
+          fi
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
@@ -110,6 +126,80 @@ jobs:
             -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
           # main may have moved during the run: replay this commit on top (these files are
           # written only by this workflow, so the replay can't conflict unless they were edited)
+          for attempt in 1 2 3; do
+            git pull --rebase origin main || { git rebase --abort; exit 1; }
+            git push origin HEAD:main && exit 0
+            sleep 20
+          done
+          exit 1
+
+  holdout:
+    if: inputs.step == 'holdout'
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    permissions:
+      contents: write # to commit the results
+    env:
+      NVTRACK_DATA_DIR: data
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Find the development run's data
+        id: data
+        run: |
+          if [[ -e docs/results/holdout.json ]]; then
+            echo "::error::The holdouts were opened already: their results are in docs/holdout.md."
+            exit 1
+          fi
+          if [[ ! -e docs/results/development.json ]]; then
+            echo "::error::Run the development step first."
+            exit 1
+          fi
+          key=$(jq -r .cache_key docs/results/data_snapshot.json)
+          if [[ ! "$key" =~ ^nvtrack-data-[0-9]+$ ]]; then
+            echo "::error::docs/results/data_snapshot.json names no data cache."
+            exit 1
+          fi
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+      - name: Restore the development run's data
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: data
+          key: ${{ steps.data.outputs.key }}
+          fail-on-cache-miss: true
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements-lock.txt
+      - name: Install
+        run: |
+          pip install -r requirements-lock.txt
+          pip install -e . --no-deps
+      # the runner checks that the tree is clean and the data match the recorded digests
+      - name: Open the holdouts
+        run: >-
+          python -m nvtrack.holdout --out docs/holdout.md
+          --json docs/results/holdout.json --workers "$(nproc)"
+      - name: Keep the results with the run
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: holdout-results
+          path: |
+            docs/holdout.md
+            docs/results/holdout.json
+            docs/results/trials.jsonl
+          if-no-files-found: error
+          retention-days: 90
+      - name: Commit the results
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add docs/holdout.md docs/results/holdout.json docs/results/trials.jsonl
+          git commit \
+            -m "Open the holdouts (phase 6)" \
+            -m "Generated by the research workflow, run ${GITHUB_RUN_ID}, at ${GITHUB_SHA::7}." \
+            -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
           for attempt in 1 2 3; do
             git pull --rebase origin main || { git rebase --abort; exit 1; }
             git push origin HEAD:main && exit 0
