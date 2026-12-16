@@ -62,3 +62,107 @@ jobs:
             -x storage-api,imgproxy,edge-runtime,postgres-meta,studio,supavisor < /dev/null
       - name: Test the privileges, row-level security and the ledger
         run: supabase test db
+
+  # the website (web/): its types and unit tests, then the built site on a phone-sized browser,
+  # against a local copy of the database holding made-up data (web/e2e/seed.sql)
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash # with pipefail, so a failure inside a pipe fails the step
+        working-directory: web
+    env:
+      SUPABASE_TELEMETRY_DISABLED: "1"
+      DO_NOT_TRACK: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - name: Install
+        id: install
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci --ignore-scripts --no-audit --no-fund
+          else
+            # no lockfile yet: this run makes one, kept below to be reviewed and committed
+            npm install --ignore-scripts --no-audit --no-fund
+            echo "made_lockfile=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Keep the new lockfile
+        if: ${{ steps.install.outputs.made_lockfile == 'true' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-lockfile
+          path: web/package-lock.json
+          retention-days: 7
+      # once the install works, every check runs, so one run reports every problem
+      - name: Types
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run typecheck
+      - name: Unit tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm test
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        with:
+          version: 3.6.0
+      - name: Start the database with the migrations, Auth and the API
+        id: database
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        working-directory: .
+        run: |
+          supabase init < /dev/null
+          # a new project's config has authenticator codes (TOTP) turned off
+          config=supabase/config.jsonc
+          sed -i '/"totp": {/,/}/ s/"\(enroll\|verify\)_enabled": false/"\1_enabled": true/' "$config"
+          sed -n '/"totp": {/,/}/p' "$config"
+          test "$(sed -n '/"totp": {/,/}/p' "$config" | grep -c '_enabled": true')" -eq 2
+          supabase start -x logflare,vector,mailpit,realtime,storage-api,imgproxy \
+            -x edge-runtime,postgres-meta,studio,supavisor < /dev/null
+          supabase status -o json > "$RUNNER_TEMP/supabase.json"
+          jq -e '.API_URL and .DB_URL and .SERVICE_ROLE_KEY' "$RUNNER_TEMP/supabase.json" > /dev/null
+      - name: Add the member and the made-up data
+        id: seed
+        if: ${{ !cancelled() && steps.database.outcome == 'success' }}
+        working-directory: .
+        run: |
+          status="$RUNNER_TEMP/supabase.json"
+          api=$(jq -er .API_URL "$status")
+          service=$(jq -er .SERVICE_ROLE_KEY "$status")
+          # the member web/e2e/site.spec.ts signs in as: a throwaway account in this local copy
+          member=$(curl -sS --fail-with-body "$api/auth/v1/admin/users" \
+            -H "apikey: $service" -H "Authorization: Bearer $service" \
+            -H "Content-Type: application/json" \
+            -d '{"email": "member@example.com", "password": "made-up-password-for-a-local-test", "email_confirm": true}' \
+            | jq -er .id)
+          psql "$(jq -er .DB_URL "$status")" -v ON_ERROR_STOP=1 -v member_id="$member" \
+            -f web/e2e/seed.sql
+      - name: Build the site for the local database
+        id: build
+        if: ${{ !cancelled() && steps.seed.outcome == 'success' }}
+        run: |
+          status="$RUNNER_TEMP/supabase.json"
+          url=$(jq -er .API_URL "$status")
+          key=$(jq -er 'if (.PUBLISHABLE_KEY // "") != "" then .PUBLISHABLE_KEY else .ANON_KEY end' "$status")
+          VITE_SUPABASE_URL="$url" VITE_SUPABASE_PUBLISHABLE_KEY="$key" npm run build
+      - name: Install the browser
+        id: browser
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: npx playwright install --with-deps chromium
+      - name: The site on a phone
+        if: ${{ !cancelled() && steps.browser.outcome == 'success' }}
+        run: npm run e2e
+      - name: Keep the screenshots (made-up data only)
+        if: ${{ !cancelled() && steps.browser.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site-screenshots
+          path: |
+            web/e2e-shots/
+            web/test-results/
+          if-no-files-found: ignore
+          retention-days: 7

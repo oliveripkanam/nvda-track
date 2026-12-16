@@ -2,7 +2,7 @@
 -- ledger can only grow, with every entry chained to the one before. Run: supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(47);
+select plan(49);
 
 insert into auth.users (id, email) values
   ('00000000-0000-4000-8000-00000000000a', 'member@example.com'),
@@ -108,9 +108,9 @@ select throws_ok(
 );
 select throws_ok($$ delete from public.alerts $$, '42501', null, 'but cannot delete them');
 
--- the member, signed in
+-- the member, signed in with both factors (the API sets the token's claims the same way)
 set local role authenticated;
-set local request.jwt.claim.sub = '00000000-0000-4000-8000-00000000000a';
+set local request.jwt.claims = '{"sub": "00000000-0000-4000-8000-00000000000a", "aal": "aal2"}';
 select lives_ok(
   $$ insert into public.lots (bought_on, shares, price_usd, stop_loss_pct)
      values ('2024-03-01', 10, 822.79, 20) $$,
@@ -160,8 +160,18 @@ select throws_ok(
   '23514', null, 'and a sale needs its price'
 );
 
+-- the member, with only their password
+set local request.jwt.claims = '{"sub": "00000000-0000-4000-8000-00000000000a", "aal": "aal1"}';
+select is_empty(
+  $$ select id from public.lots $$, 'a member without their second factor sees no lots'
+);
+select throws_ok(
+  $$ insert into public.lots (bought_on, shares, price_usd) values ('2024-03-01', 1, 1) $$,
+  '42501', null, 'and cannot record one'
+);
+
 -- someone signed in who is not a member
-set local request.jwt.claim.sub = '00000000-0000-4000-8000-00000000000b';
+set local request.jwt.claims = '{"sub": "00000000-0000-4000-8000-00000000000b", "aal": "aal2"}';
 select is_empty($$ select id from public.lots $$, 'a signed-in stranger sees no lots');
 select is_empty($$ select session from public.prices $$, 'or prices');
 select is_empty($$ select id from public.ledger $$, 'or ledger');
@@ -170,12 +180,12 @@ select throws_ok(
   '42501', null, 'and cannot record a lot'
 );
 select lives_ok($$ delete from public.lots $$, 'their delete runs');
-set local request.jwt.claim.sub = '00000000-0000-4000-8000-00000000000a';
+set local request.jwt.claims = '{"sub": "00000000-0000-4000-8000-00000000000a", "aal": "aal2"}';
 select is((select count(*)::int from public.lots), 1, 'but leaves the member''s lot alone');
 
 -- signed out
 set local role anon;
-set local request.jwt.claim.sub = '';
+set local request.jwt.claims = '{"role": "anon"}';
 select throws_ok($$ select * from public.lots $$, '42501', null, 'signed out: no lots');
 select throws_ok($$ select * from public.prices $$, '42501', null, 'no prices');
 select throws_ok($$ select * from public.ledger_check() $$, '42501', null, 'no ledger check');

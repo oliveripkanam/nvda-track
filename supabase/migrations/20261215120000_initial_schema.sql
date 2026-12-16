@@ -1,10 +1,12 @@
 -- The database behind the private website (PLAN.md §5, §7.8, §8 and §9).
 --
--- One person uses the site. They sign in with Supabase Auth, and once their account exists
--- sign-ups are switched off. The member list below guards every table as well, so an account
--- that should not exist sees nothing. The site uses the publishable key: role anon before
--- sign-in, authenticated after. The daily job uses the secret key: role service_role, which
--- bypasses row-level security, so its grants are all it can do.
+-- One person uses the site. They sign in with Supabase Auth, with their password and then a
+-- code from an authenticator app (TOTP), and once their account exists sign-ups are switched
+-- off. The member list below guards every table as well, so an account that should not exist
+-- sees nothing, and neither does a member who has only given the password. The site uses the
+-- publishable key: role anon before sign-in, authenticated after. The daily job uses the
+-- secret key: role service_role, which bypasses row-level security, so its grants are all it
+-- can do.
 --
 -- Every table has row-level security, and the last section of this file is the only place
 -- privileges are given: it first takes away whatever a project grants by default.
@@ -20,10 +22,13 @@ create table private.members (
 );
 alter table private.members enable row level security;
 
+-- a member, signed in with both factors: Supabase puts aal2 in the token once the
+-- authenticator's code is verified
 create function private.is_member() returns boolean
 language sql stable security definer set search_path = ''
 as $$
-  select exists (select 1 from private.members m where m.user_id = (select auth.uid()))
+  select coalesce((select auth.jwt() ->> 'aal'), '') = 'aal2'
+    and exists (select 1 from private.members m where m.user_id = (select auth.uid()))
 $$;
 
 create function private.touch() returns trigger

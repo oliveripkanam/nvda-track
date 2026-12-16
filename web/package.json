@@ -1,0 +1,27 @@
+{
+  "name": "nvda-track-web",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The nvda-track website: your NVDA lots, your rules and the risk, behind two-factor sign-in.",
+  "type": "module",
+  "engines": {
+    "node": "^22.12.0 || ^24.0.0 || >=26.0.0"
+  },
+  "scripts": {
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 4173 --strictPort",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "e2e": "playwright test"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.120.1",
+    "lightweight-charts": "5.4.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0",
+    "typescript": "7.0.2",
+    "vite": "8.4.4",
+    "vitest": "5.1.2"
+  }
+}

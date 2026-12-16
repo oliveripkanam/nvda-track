@@ -1,0 +1,119 @@
+{
+  "about": "Made-up closes that the website (web/src/market.ts) and the daily job (research/nvtrack/live/rules.py) both check, so their rule levels can't drift apart. A 10-for-1 split goes ex on 2024-06-10.",
+  "closes": [
+    ["2024-06-05", 1200],
+    ["2024-06-06", 1210],
+    ["2024-06-07", 1300],
+    ["2024-06-10", 121],
+    ["2024-06-11", 125],
+    ["2024-06-12", 108]
+  ],
+  "splits": [{ "ex_date": "2024-06-10", "ratio": 10 }],
+  "adjusted": [120, 121, 130, 121, 125, 108],
+  "lots": [
+    {
+      "lot": {
+        "id": 1,
+        "bought_on": "2024-06-05",
+        "shares": 2,
+        "price_usd": 1150,
+        "stop_loss_pct": 10,
+        "trailing_stop_pct": 15,
+        "take_profit_pct": 20
+      },
+      "expected": {
+        "factor": 10,
+        "value": 1080,
+        "peak": 1300,
+        "rules": {
+          "stop_loss": { "level": 1035, "holds": false },
+          "trailing_stop": { "level": 1105, "holds": true },
+          "take_profit": { "level": 1380, "holds": false }
+        }
+      }
+    },
+    {
+      "lot": {
+        "id": 2,
+        "bought_on": "2024-06-11",
+        "shares": 5,
+        "price_usd": 124,
+        "stop_loss_pct": 5,
+        "trailing_stop_pct": null,
+        "take_profit_pct": null
+      },
+      "expected": {
+        "factor": 1,
+        "value": 108,
+        "peak": 125,
+        "rules": { "stop_loss": { "level": 117.8, "holds": true } }
+      }
+    },
+    {
+      "lot": {
+        "id": 3,
+        "bought_on": "2024-06-10",
+        "shares": 1,
+        "price_usd": 121,
+        "stop_loss_pct": null,
+        "trailing_stop_pct": 10,
+        "take_profit_pct": null
+      },
+      "expected": {
+        "factor": 1,
+        "value": 108,
+        "peak": 125,
+        "rules": { "trailing_stop": { "level": 112.5, "holds": true } }
+      }
+    },
+    {
+      "lot": {
+        "id": 4,
+        "bought_on": "2024-06-13",
+        "shares": 1,
+        "price_usd": 100,
+        "stop_loss_pct": 10,
+        "trailing_stop_pct": null,
+        "take_profit_pct": null
+      },
+      "expected": null
+    },
+    {
+      "lot": {
+        "id": 5,
+        "bought_on": "2024-06-07",
+        "shares": 3,
+        "price_usd": 1295,
+        "stop_loss_pct": 50,
+        "trailing_stop_pct": null,
+        "take_profit_pct": 5
+      },
+      "expected": {
+        "factor": 10,
+        "value": 1080,
+        "peak": 1300,
+        "rules": {
+          "stop_loss": { "level": 647.5, "holds": false },
+          "take_profit": { "level": 1359.75, "holds": false }
+        }
+      }
+    },
+    {
+      "lot": {
+        "id": 6,
+        "bought_on": "2024-06-12",
+        "shares": 1,
+        "price_usd": 90,
+        "stop_loss_pct": null,
+        "trailing_stop_pct": null,
+        "take_profit_pct": 20
+      },
+      "expected": {
+        "factor": 1,
+        "value": 108,
+        "peak": 108,
+        "rules": { "take_profit": { "level": 108, "holds": true } }
+      }
+    }
+  ]
+}
