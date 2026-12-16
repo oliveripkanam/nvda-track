@@ -170,7 +170,10 @@ jobs:
           status="$RUNNER_TEMP/supabase.json"
           url=$(jq -er .API_URL "$status")
           key=$(jq -er 'if (.PUBLISHABLE_KEY // "") != "" then .PUBLISHABLE_KEY else .ANON_KEY end' "$status")
-          VITE_SUPABASE_URL="$url" VITE_SUPABASE_PUBLISHABLE_KEY="$key" npm run build
+          # with a slash and a line break at its end, as a pasted secret might have: the site
+          # must still reach the database under its content security policy (src/supabaseUrl.ts)
+          VITE_SUPABASE_URL="$url/"$'\n' VITE_SUPABASE_PUBLISHABLE_KEY="$key" npm run build
+          grep -c "connect-src 'self' $url/" dist/index.html
       - name: Install the browser
         id: browser
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
