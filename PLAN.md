@@ -1,4 +1,4 @@
-# nvda-track: plan (v1.7, 2026-12-16)
+# nvda-track: plan (v1.8, 2026-12-16)
 
 > A decision-support tool for one person's NVDA position. **Not financial advice.**
 > The models, tests and pass/fail rules are frozen in [docs/PREREGISTRATION.md](docs/PREREGISTRATION.md) (v1, 2026-12-15). Where it differs from §6 or §7 it wins; its §12 lists the differences and why.
@@ -130,12 +130,12 @@ The price feeds are licensed for personal/internal use. Therefore:
 | Piece | Choice | Why / limits |
 |---|---|---|
 | Code, CI, daily jobs | **GitHub public repo + Actions** | Standard runners are free in public repos [docs]. Scheduled runs **can be delayed or dropped under load** and are **disabled after 60 days without repository activity** [live, docs]. Cron accepts an IANA `timezone:` field (added March 2026) [docs]. Actions are pinned to commit SHAs: checkout v7.0.1, setup-python v7.1.0 [live] |
-| Website hosting | **GitHub Pages** (decided) | Free for a public repo, no credit meter. 1 GB site limit, ~100 GB/month soft bandwidth [docs]. **Needs the repo to be public; on 2026-12-14 it was still private** [live] |
+| Website hosting | **GitHub Pages** (decided) | Free for a public repo, no credit meter. 1 GB site limit, ~100 GB/month soft bandwidth [docs]. Needs the repo to be public: it was made public on 2026-12-16, and Pages set to publish from GitHub Actions [live] |
 | Hosting alternative (rejected) | Netlify Free | 300 credits/month, **15 credits per production deploy** [live]: at most ~20 deploys a month, then the site stops until the next cycle |
 | Auth + database | **Supabase Free** | 500 MB DB; 5 GB egress; **paused after a week of low activity**, which the daily job prevents [live]. Use the new `sb_publishable_…` / `sb_secret_…` keys; legacy anon/service_role keys are being retired [docs]. New tables are **not exposed to the API without explicit GRANTs** [docs] |
 | Alerts | **Telegram bot** (free Bot API) | Instant phone notifications |
 | Dead-man's switch | **healthchecks.io** Hobbyist ($0: 20 jobs, 100 log entries each [live]) | Alerts you when the daily job *didn't* run, which GitHub won't tell you. Telegram integration [3rd-party] |
-| Research runs | **GitHub Actions** (`research` workflow, started by hand), not your PC (decision 7) | Free: 2,000 minutes a month while the repo is private, unlimited standard runners once it is public [docs]. A job may run up to 6 hours [docs] |
+| Research runs | **GitHub Actions** (`research` workflow, started by hand), not your PC (decision 7) | Free: unlimited standard runners now the repo is public (2,000 minutes a month while it was private) [docs]. A job may run up to 6 hours [docs] |
 | Local editing | Your PC: Python 3.13.3 and git present [live]; pandas 3.x (copy-on-write, new string dtype) [docs] | Node.js not installed (free; only needed for local site previews, since CI can build it) |
 
 **Free accounts to create:** Supabase, Tiingo, Alpaca (market data only), FRED API key, Telegram bot (via @BotFather), healthchecks.io. Optional: Google Cloud BigQuery sandbox (for news tone).
@@ -320,6 +320,8 @@ Full report in `docs/baselines.md` (rerun with `python -m nvtrack.baseline_repor
 - **Security, public repo:**
   - secrets only in GitHub Actions secrets;
   - secret scanning and push protection on;
+  - force pushes and deletion of `main` and `ledger` blocked by a ruleset;
+  - workflows from outside contributors' pull requests run only once approved;
   - third-party actions pinned to commit SHAs;
   - least-privilege `permissions:`;
   - no `pull_request_target`.
@@ -341,7 +343,7 @@ Built in phase 8 for the route the holdout chose: **no validated edge** (phase 6
 
 **Access.** Your password, then a code from an authenticator app (TOTP, free on every Supabase project [docs]). Row-level security admits only a member whose token carries `aal2`, the level Supabase grants once the code is verified, so a password alone shows nothing [docs]. Sign-ups are switched off once your account exists.
 
-**Stack:** Vite + TypeScript + supabase-js + lightweight-charts (Apache-2.0), with no other runtime dependencies. Every piece of text goes into the page as text, never as HTML, and a content security policy allows scripts only from the site itself. GitHub Actions builds it and deploys it to GitHub Pages once the repo is public. CI runs the whole site on a phone-sized browser (Playwright) against a local copy of the database seeded with made-up data, from sign-in with both factors to a lot's sale and deletion.
+**Stack:** Vite + TypeScript + supabase-js + lightweight-charts (Apache-2.0), with no other runtime dependencies. Every piece of text goes into the page as text, never as HTML, and a content security policy allows scripts only from the site itself. GitHub Actions builds it and deploys it to GitHub Pages, at https://oliveripkanam.github.io/nvda-track/, once the Supabase URL and publishable key are saved as secrets. CI runs the whole site on a phone-sized browser (Playwright) against a local copy of the database seeded with made-up data, from sign-in with both factors to a lot's sale and deletion.
 
 ## 10. Repo layout
 
@@ -392,13 +394,13 @@ nvda-track/
 - **Whether the keep-alive counts as "activity"** under GitHub's 60-day rule. GitHub doesn't say whether re-enabling a workflow through the API or pushing to the ledger branch counts. This is why there are both, plus a dead-man's switch.
 - **Free tiers change.** Every connector fails loudly, so we'll know the same day.
 
-## 13. Decisions (1–3 made 2026-12-14, 4–7 on 2026-12-15)
+## 13. Decisions (1–3 made 2026-12-14, 4–7 on 2026-12-15, 8 on 2026-12-16)
 
 1. **Objective: timing value.** The strategy's certainty-equivalent return (mean–variance, relative risk aversion γ = 3, after costs and tax) minus that of a **constant position with the same average exposure**.
    - *Why not just beat 100% buy-and-hold on a risk-adjusted score?* On a ~50%-volatility stock, permanently holding half beats holding all of it on almost any risk-adjusted score. A model could "win" just by being timid, which you could do yourself without a model. The exposure-matched benchmark only credits knowing *when* to hold less.
    - γ = 3 is the conventional value in certainty-equivalent studies of return predictability. Sensitivity is reported at γ = 1 (pure growth) and γ = 5.
    - Guardrails: maximum drawdown no worse than buy-and-hold in both holdouts; CAGR and results against 100% buy-and-hold are always shown.
-2. **Hosting: GitHub Pages.** No credit meter, same repo, free. Requires the repo to be public.
+2. **Hosting: GitHub Pages.** No credit meter, same repo, free. Requires the repo to be public, which it is (decision 8).
 3. **Go-ahead.** Phases 0–1 started. The first commits go straight to `main` to bootstrap the empty repo.
 4. **Formal forecast tests use walk-forward predictions and Clark–West.** CPCV stays for choosing models, path distributions and PBO. Reasons and evidence: §7.3, §7.4, §7.7.
 5. **Strategy tests use the weekly utility gains; the deflated Sharpe ratio is reported, not a criterion** (2026-12-15). SPA, StepM and PBO all use the weekly utility gains over the exposure-matched constant position. Their mean is the timing value, so every test judges the objective itself.
@@ -407,6 +409,7 @@ nvda-track/
    - Both DSRs are still reported for the selected strategy, with the trial count from the registry.
 6. **Pre-registration v1 frozen** (2026-12-15, [docs/PREREGISTRATION.md](docs/PREREGISTRATION.md)). Tier A models (ridge, LightGBM and HAR, 26 strategies plus the 7 timing baselines) are fitted on U1. CPCV picks one strategy; it must pass D1–D6 on development and then H-a to H-d on two holdouts: U1 after 2021 and U4, the other developed markets. Tier B waits for U2 and its own amendment.
 7. **Heavy runs on GitHub Actions** (2026-12-15). Model fitting took the whole PC, so it runs in the `research` workflow on GitHub's servers. The job downloads the data itself, keeps it in the Actions cache for the holdout run, and commits only reports, machine-readable results, the trial registry and the data's digests. FRED needs its free API key there (§4.4), stored as the repository secret `FRED_API_KEY`.
+8. **Repository public** (2026-12-16), as planned, so Pages and Actions are free. Before that, every commit, every path ever committed, the workflow logs and the artifacts were checked: no data and no real secrets. The safeguards are in §8, "Security, public repo".
 
 ---
 

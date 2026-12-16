@@ -34,7 +34,8 @@ The design, evidence and validation plan are in [PLAN.md](PLAN.md).
   often that has happened, labelled "no validated skill".
 - **Written and tested, waiting for your accounts:** phase 7, the daily job (below, "Daily
   job"), whose gate is two weeks of clean runs; and phase 8, the website (below,
-  "Website"), which goes live once the repository is public.
+  "Website"). The repository is public and GitHub Pages is set up, so the site goes live
+  once its two secrets are added.
 - **Later:** the semiconductor universe (U2) also needs the Tiingo account.
 
 ## Layout
@@ -257,11 +258,10 @@ After the daily job's Supabase project (above, step 1):
    (`sb_publishable_...`) and add it as the repository secret `SUPABASE_PUBLISHABLE_KEY`.
    `SUPABASE_URL` is already there for the daily job. Both go into the site's code, as they
    are meant to: the database's row-level security decides what they can reach.
-5. **Publish it.** Pages is free only for public repositories, so this waits until the
-   repository is public. Then, in the repository's Settings, Pages, set Source to GitHub
-   Actions, and run Actions, pages, Run workflow. The site is at
-   `https://<your GitHub username>.github.io/nvda-track/`, and every change to `web/` on
-   `main` republishes it.
+5. **Publish it.** Pages is already set to publish from GitHub Actions (Settings, Pages),
+   free because the repository is public. Run Actions, pages, Run workflow. The site is at
+   https://oliveripkanam.github.io/nvda-track/, and every change to `web/` on `main`
+   republishes it. Until both secrets are there, the workflow publishes nothing and says so.
 6. **Sign in.** The first time, the site asks you to add it to an authenticator app (such as
    Google Authenticator, Microsoft Authenticator or 1Password): on your phone the button
    opens the app; on a computer, scan the QR code. Keep a copy of the key shown under the
