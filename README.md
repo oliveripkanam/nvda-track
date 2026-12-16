@@ -32,11 +32,13 @@ The design, evidence and validation plan are in [PLAN.md](PLAN.md).
   calibrated probability, validated on 49 US industries and three other regions, not on NVDA
   alone. The forecast of beating T-bills over 13 weeks failed, so the site shows only how
   often that has happened, labelled "no validated skill".
-- **Written and tested, waiting for your accounts:** phase 7, the daily job (below, "Daily
-  job"), whose gate is two weeks of clean runs; and phase 8, the website (below,
-  "Website"). The repository is public and GitHub Pages is set up, so the site goes live
-  once its two secrets are added.
-- **Later:** the semiconductor universe (U2) also needs the Tiingo account.
+- **Live since 16 Dec 2026:** phase 7, the daily job (below, "Daily job"), whose gate is two
+  weeks of clean runs, to 30 Dec 2026; and phase 8, the website (below, "Website"), at
+  https://oliveripkanam.github.io/nvda-track/. Not set up yet, and both optional: Telegram,
+  for alerts on your phone, and healthchecks.io, which emails you if the job stops running.
+- **Later:** Tier B on the semiconductor universe (U2), which the Tiingo account now allows.
+  An amendment must fix its features, models and criteria before any U2 data is examined
+  ([docs/PREREGISTRATION.md](docs/PREREGISTRATION.md) §11).
 
 ## Layout
 
