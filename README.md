@@ -1,29 +1,41 @@
 # nvda-track
 
-A personal tool that tracks NVIDIA (NVDA) and suggests how much of it to hold. It is built so
-that every suggestion can be checked against what was actually knowable at the time.
+A personal tool that tracks NVIDIA (NVDA). It was built to suggest how much of it to hold,
+with every suggestion checked against what was actually knowable at the time. No buy or sell
+rule passed those checks (see Status), so instead it watches your own rules on each lot and
+forecasts the risk of a big fall.
 
-> **Not financial advice.** This is one person's research project. Its signals can be wrong,
-> and past results don't predict future returns.
+> **Not financial advice.** This is one person's research project. Its forecasts can be
+> wrong, and past results don't predict future returns.
 
 The design, evidence and validation plan are in [PLAN.md](PLAN.md).
 
 ## Status
 
-- **Done:** project scaffold (Phase 0). Phase 1 for the five sources that need no account:
-  the point-in-time store, connectors, a full-history download and a data-quality report.
-  Phase 2, the validation harness, with its calibration on synthetic markets
-  ([docs/calibration.md](docs/calibration.md)). Phase 3, the baseline rules on the 49
-  industry portfolios and on NVDA over the development period
-  ([docs/baselines.md](docs/baselines.md)). Phase 4, the pre-registration that freezes the
-  models, tests and pass/fail rules before any model is fitted
-  ([docs/PREREGISTRATION.md](docs/PREREGISTRATION.md), timestamped with OpenTimestamps).
-- **In progress:** Phase 5, the pre-registered models on the development data. The code is
-  done; the run happens on GitHub Actions and writes [docs/models.md](docs/models.md).
-  Phase 6, the one-time holdout test: the runner is written and tested on synthetic markets;
-  it runs once phase 5's results are committed.
-- **Not yet:** the sources that need free accounts (Tiingo, Alpaca), and with them the
-  semiconductor universe (U2); alerts and the website.
+- **Done:**
+  - Phase 0, the project scaffold.
+  - Phase 1 for the five sources that need no account: the point-in-time store, connectors,
+    a full-history download and a data-quality report.
+  - Phase 2, the validation harness, with its calibration on synthetic markets
+    ([docs/calibration.md](docs/calibration.md)).
+  - Phase 3, the baseline rules on the 49 industry portfolios and on NVDA over the
+    development period ([docs/baselines.md](docs/baselines.md)).
+  - Phase 4, the pre-registration that froze the models, tests and pass/fail rules before
+    any model was fitted ([docs/PREREGISTRATION.md](docs/PREREGISTRATION.md), timestamped
+    with OpenTimestamps).
+  - Phase 5, the models on the development data ([docs/models.md](docs/models.md)).
+  - Phase 6, the one-time holdout test ([docs/holdout.md](docs/holdout.md)).
+- **Result:** no buy or sell rule beat its benchmark, so the site runs in "no validated
+  edge" mode and makes no buy or sell calls. It shows the prices, checks your own rules on
+  each lot and gives risk figures. One forecast passed: the chance that NVDA closes more than
+  20% below its highest close since the forecast, within the next 13 weeks. It is shown as a
+  calibrated probability, validated on 49 US industries and three other regions, not on NVDA
+  alone. The forecast of beating T-bills over 13 weeks failed, so the site shows only how
+  often that has happened, labelled "no validated skill".
+- **Written and tested, waiting for your accounts:** phase 7, the daily job (below, "Daily
+  job"). Its gate is two weeks of clean runs.
+- **Next:** phase 8, the website. Later, the semiconductor universe (U2) also needs the
+  Tiingo account.
 
 ## Layout
 
@@ -33,7 +45,8 @@ research/nvtrack/
   http.py          HTTP client: retries, rate limits, declared User-Agent
   marketcal.py     NYSE calendar and the rules for when data counts as public
   pit/             point-in-time store: every value carries the moment it became public
-  connectors/      SEC EDGAR, FRED, FINRA short interest, Ken French library, Yahoo prices
+  connectors/      SEC EDGAR, FRED, FINRA short interest, Ken French library, and prices from
+                   Yahoo, Tiingo and Alpaca
   ingest.py        downloads every source into the local data folder
   quality.py       data-quality checks and the coverage report
   validation/      how a signal earns trust: CPCV and walk-forward splits, Clark-West and
@@ -50,10 +63,18 @@ research/nvtrack/
   model_report.py  the development run: selection, criteria D1-D6 and the report
   holdout.py       the one-time holdout test (H-a to H-d) and the routing decision
   snapshot.py      digests of the downloaded data, so later runs can prove they used the same
+  live/            the daily job: daily.py runs it; prices.py checks the closes; rules.py
+                   checks your rules and the market events; model.py and risk.py give the
+                   drawdown forecast and risk figures; ledger.py keeps the hash chain;
+                   notify.py sends Telegram alerts and healthchecks.io pings; supabase.py
+                   talks to the database
 research/tests/    offline tests on synthetic data, plus opt-in live checks
+supabase/          the website's database: migrations/ (tables, row-level security, grants,
+                   the ledger's append-only rules) and tests/ (pgTAP tests of all of that)
 docs/              generated reports with summary statistics only, never data
 docs/results/      the trial registry (every configuration evaluated, hash-chained), the
-                   machine-readable results and the data's digests
+                   machine-readable results, the data's digests and the drawdown model
+.github/workflows/ ci (tests), research (heavy runs), daily (the daily job)
 ```
 
 ## Setup
@@ -107,6 +128,89 @@ The downloaded data stay in the Actions cache (readable only by this repository'
 so the holdout run uses exactly the same files. Each run also keeps its outputs as a workflow
 artifact for 90 days, in case the commit can't be pushed.
 
+After the holdouts, `-f step=display-model` saved the drawdown model for the daily job
+([docs/results/display_model.json](docs/results/display_model.json)). As pre-registered, it
+is refitted once a year on fresh data: the workflow checks every Saturday and refits once the
+file's `next_refit` date (2027-01-08) has come. If the refit is three days late, the daily
+job sends an alert.
+
+## Daily job
+
+[.github/workflows/daily.yml](.github/workflows/daily.yml) runs `python -m nvtrack.live.daily`
+on GitHub's servers twice each evening, at about 17:47 and 20:17 New York time (an hour later
+in summer). Each run:
+
+- fetches NVDA's closes from Tiingo, Yahoo and Alpaca and publishes a close only when two
+  sources agree on it within 0.5%. A jump of more than 20% that looks like a share split
+  nobody has recorded yet waits, so it can't set off your stop losses (see below);
+- checks each open lot's stop loss, trailing stop and take profit at the close, and watches
+  NVDA for a daily move over 3 times its typical one (over the last 63 sessions) and for
+  falls of 20%, 30%, 40% and 50% below its highest close of the past year;
+- once a week has closed, records the drawdown forecast and the risk figures in the
+  hash-chained ledger, and commits the chain's length and last hash to this repository's
+  `ledger` branch, so the record can't be quietly rewritten (the branch holds no data);
+- sends what it found to Telegram, and pings healthchecks.io, which alerts you if a run
+  fails or none arrives.
+
+A second run on the same evening finds everything done and sends nothing new. A missing close
+is reported only by the later run, once Tiingo has had time to publish it. The public log
+shows counts and statuses only, never your lots, alerts or prices. Until the Supabase secrets
+exist, the workflow does nothing.
+
+### Setting it up (every account is free)
+
+1. **Supabase**, the website's database. Create a project at
+   [supabase.com](https://supabase.com). Open its SQL Editor, paste in the whole of
+   [supabase/migrations/20261215120000_initial_schema.sql](supabase/migrations/20261215120000_initial_schema.sql)
+   and run it. Its URL (`https://<project ref>.supabase.co`) is in the project's Connect
+   dialog. Copy a secret key (`sb_secret_...`) from Settings, API Keys, creating one if
+   there is none.
+2. **A second price source**, since Yahoo alone can't confirm a close. Either or both of:
+   - [Tiingo](https://www.tiingo.com): its API token is at
+     [tiingo.com/account/api/token](https://www.tiingo.com/account/api/token);
+   - [Alpaca](https://alpaca.markets): API keys from its web dashboard. A paper-trading
+     account is enough, and its history starts in 2016, so with Alpaca alone the published
+     history starts there too.
+3. **Telegram** (optional, for the alerts). In Telegram, message @BotFather, send `/newbot`
+   and keep the token it gives you. Send your new bot any message (a bot can't start a
+   conversation), then open `https://api.telegram.org/bot<token>/getUpdates` in your
+   browser: your chat ID is the number after `"chat":{"id":`.
+4. **healthchecks.io** (optional). Create a check with a period of 1 day and a grace time
+   of 2 hours, and copy its ping URL. Make sure the check notifies your email.
+5. **The secrets.** On GitHub, open the repository's Settings, Secrets and variables,
+   Actions, and add:
+
+   | Secret | Value |
+   |---|---|
+   | `SUPABASE_URL` | `https://<project ref>.supabase.co` |
+   | `SUPABASE_SECRET_KEY` | the secret key, `sb_secret_...` |
+   | `TIINGO_TOKEN` | Tiingo's API token |
+   | `ALPACA_KEY_ID`, `ALPACA_SECRET_KEY` | Alpaca's key ID and secret key (both or neither) |
+   | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | the bot's token and your chat ID (both or neither) |
+   | `HEALTHCHECK_URL` | `https://hc-ping.com/<uuid>` |
+   | `FRED_API_KEY` | already set for the research runs; here it gives the pound's rate |
+
+6. **Try it** without writing or sending anything: on GitHub, Actions, daily, Run workflow,
+   with "Read and decide" ticked (or `gh workflow run daily.yml -f dry_run=true`). Then run
+   it again unticked, or wait for the evening's run. The first real run publishes NVDA's
+   whole history.
+
+The job checks each secret's format before it uses it, and an error names the setting
+without showing its value.
+
+### When a close is held back
+
+If NVDA moves by about what a split would do (2-for-1, 10-for-1 and so on) and no source has
+recorded a split, the job publishes nothing from that day on and tells you why. The splits
+come from Yahoo: once it records the split, the job carries on by itself. If the move is real
+and there is no split, publish it by hand with that day's date:
+
+```
+gh workflow run daily.yml -f accept_move=2026-12-14
+```
+
+or the same from Actions, daily, Run workflow.
+
 ## Data
 
 ```
@@ -127,6 +231,10 @@ SEC data needs `NVTRACK_SEC_USER_AGENT` (below); without it that source is skipp
 
 Set these as environment variables in your shell. The code reads them at run time; they are
 never written to the repository. Errors and log lines show the FRED key as `***`.
+
+The daily job reads its settings the same way, as `NVTRACK_` followed by the secret's name in
+"Daily job" above (`NVTRACK_SUPABASE_URL`, `NVTRACK_TIINGO_TOKEN` and so on). On GitHub the
+workflow sets them from the repository secrets.
 
 ## Data policy
 

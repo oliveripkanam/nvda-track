@@ -1,4 +1,4 @@
-# nvda-track: plan (v1.5, 2026-12-15)
+# nvda-track: plan (v1.6, 2026-12-16)
 
 > A decision-support tool for one person's NVDA position. **Not financial advice.**
 > The models, tests and pass/fail rules are frozen in [docs/PREREGISTRATION.md](docs/PREREGISTRATION.md) (v1, 2026-12-15). Where it differs from §6 or §7 it wins; its §12 lists the differences and why.
@@ -285,9 +285,9 @@ Run the whole harness on synthetic markets with fat tails and volatility cluster
 
 ### 7.8 Live tracking that can't quietly be rewritten
 
-- **Append-only table.** Every prediction goes into an append-only table; database triggers block UPDATE and DELETE.
-- **Hash chain.** Each row stores the model version, a hash of its inputs, and the previous row's hash.
-- **Public anchor.** The latest hash is committed daily to a `ledger` branch of the public repo. This gives a public timestamp without revealing any data.
+- **Append-only table.** Every prediction goes into an append-only table; database triggers block UPDATE, DELETE and TRUNCATE.
+- **Hash chain.** Each row stores the model version, a hash of its inputs, and the previous row's hash. A trigger numbers each row, stamps its time and computes its hash, so the writer chooses none of them.
+- **Public anchor.** Whenever the ledger grows (once a week), the daily job commits the chain's length and latest hash to a `ledger` branch of the public repo. Every run checks the database's chain against that anchor, so a rewritten or removed entry shows up. This gives a public timestamp without revealing any data.
 - **Report card.** It is computed **only** from the ledger.
 - **Retraining.** It follows a pre-registered schedule, and a new model version never touches existing ledger rows.
 
@@ -303,16 +303,19 @@ Full report in `docs/baselines.md` (rerun with `python -m nvtrack.baseline_repor
 
 ## 8. Daily pipeline and operations
 
-- **Schedule.** GitHub Actions runs at about 18:17 and 20:47 America/New_York, off the top of the hour. The second run is a no-op if the first succeeded.
+- **Schedule.** GitHub Actions runs the daily job (`.github/workflows/daily.yml`, `research/nvtrack/live/`) at 22:47 and 01:17 UTC, off the top of the hour: about 17:47 and 20:17 America/New_York in winter, an hour later in summer. The first run comes after Tiingo's end-of-day prices (17:30), the second after its corrections (until 20:00). Every step can run again, so the second run finds everything done and sends nothing new.
 - **Calendar.** Holidays and half-days come from an exchange calendar (`exchange_calendars`, XNYS).
-- **Data checks.** If any check fails: no new recommendation, a "stale data" banner, and a Telegram alert.
-  - The session's bar must be present in ≥ 2 sources.
-  - Closes must agree within 0.5%.
-  - Any move over 20% needs confirmation from 2 sources.
+- **Data checks** (`research/nvtrack/live/prices.py`). Until a session passes them, nothing new is published for it or after it, the site shows the date of the last checked close, and an alert explains why.
+  - A close is published only when at least 2 sources (Tiingo, Yahoo, Alpaca) have it and agree within 0.5%.
+  - Any move over 20% therefore has 2 sources behind it. Within the last 10 sessions, one that a share split would explain is held back, with every later session, until Yahoo records the split or the move is accepted by hand.
+  - Within the last 10 sessions a published close follows the sources' corrections. An older one changes only if the sources now disagree with it by more than 0.5%, and that raises an alert.
+  - A missing close is reported 3¼ hours after it became public, so only the second run reports it.
+  - A source that fails on 2 runs in a row raises an alert.
 - **Keep-alive (three layers):**
-  1. ledger commits count as repository activity;
-  2. an API "enable workflow" job runs twice a month;
-  3. healthchecks.io alerts if no successful run lands within 26 hours.
+  1. after every run, the daily workflow re-enables its own schedule and the research workflow's through the API;
+  2. ledger commits add repository activity once a week;
+  3. healthchecks.io alerts if a run fails, or if no successful run lands within 26 hours (a period of 1 day plus 2 hours' grace).
+- **Public logs** show counts and statuses only: never lots, alerts, P&L or prices.
 - **Security, public repo:**
   - secrets only in GitHub Actions secrets;
   - secret scanning and push protection on;
@@ -339,19 +342,21 @@ Full report in `docs/baselines.md` (rerun with `python -m nvtrack.baseline_repor
 
 ```
 nvda-track/
-├─ PLAN.md
-├─ docs/                  PREREGISTRATION.md, DATA_SOURCES.md, METHODOLOGY.md, calibration.md, results/
+├─ PLAN.md, README.md
+├─ docs/                  PREREGISTRATION.md and its timestamps, calibration.md, baselines.md,
+│                         models.md, holdout.md, results/ (trial registry, results, the drawdown model)
 ├─ research/              Python package `nvtrack`
-│  ├─ nvtrack/connectors/ sec, fred, finra, french, yahoo (then tiingo, alpaca, cftc, wiki)
+│  ├─ nvtrack/connectors/ sec, fred, finra, french, yahoo, tiingo, alpaca (later cftc, wiki)
 │  ├─ nvtrack/pit/        point-in-time store (available_at logic)
-│  ├─ nvtrack/features/   nvtrack/labels/   nvtrack/models/   nvtrack/decision/
+│  ├─ nvtrack/*.py        features, labels, dataset, models, decision, strategies, experiment,
+│  │                      the reports and the holdout runner
 │  ├─ nvtrack/validation/ cpcv + walk-forward, metrics, forecast tests, spa, dsr, pbo,
 │  │                      bootstrap, power, trial registry, synthetic markets, calibration
+│  ├─ nvtrack/live/       the daily job: prices, rules, model, risk, ledger, notify, supabase, daily
 │  └─ tests/              offline tests on synthetic data; `-m live` smoke tests
-├─ pipeline/              daily job entry points
-├─ web/                   Vite + TS site
-├─ supabase/migrations/   schema, RLS, grants, append-only triggers
-├─ .github/workflows/     ci.yml, daily.yml, pages.yml, keepalive.yml
+├─ web/                   Vite + TS site (phase 8)
+├─ supabase/              migrations/ (schema, RLS, grants, append-only triggers), tests/ (pgTAP)
+├─ .github/workflows/     ci.yml, research.yml, daily.yml, pages.yml (phase 8)
 └─ data/                  local Parquet store (gitignored, never committed)
 ```
 
@@ -379,7 +384,7 @@ nvda-track/
 - **Tiingo delisted coverage** is patchy before 2016 and missing for recycled tickers. So U2 keeps some survivorship bias before about 2016, and the coverage report will quantify it.
 - **FINRA short-interest history before 2018.** The public file path starts in 2018; an older archive is mentioned but not located.
 - **FINRA corrections.** The files hold the current version, so a record corrected after first publication (`revisionFlag`) shows the corrected value: a small look-ahead. Its size will be measured by counting flagged rows once the archive is downloaded.
-- **Whether ledger pushes count as "activity"** under GitHub's 60-day rule. This is why there is also an API keep-alive and a dead-man's switch.
+- **Whether the keep-alive counts as "activity"** under GitHub's 60-day rule. GitHub doesn't say whether re-enabling a workflow through the API or pushing to the ledger branch counts. This is why there are both, plus a dead-man's switch.
 - **Free tiers change.** Every connector fails loudly, so we'll know the same day.
 
 ## 13. Decisions (1–3 made 2026-12-14, 4–7 on 2026-12-15)
