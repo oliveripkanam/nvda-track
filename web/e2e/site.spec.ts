@@ -172,6 +172,10 @@ test("a member signs in with both factors and uses every page", async ({ page })
   // --- risk --------------------------------------------------------------------------------------
   await open(page, "Risk");
   await expect(page.getByTestId("p-dd")).toHaveText("23%");
+  await expect(page.getByTestId("p-dd-means")).toHaveText(
+    "Made after the close on Fri 11 Dec 2026: the chance that, in the 13 weeks from the next " +
+      "session's close, NVDA closes more than 20% below its highest close since then.",
+  );
   await expect(page.getByTestId("y-dd")).toHaveText(
     "Since 1999, 31% of NVDA's weeks were followed by such a fall.",
   );
@@ -184,19 +188,35 @@ test("a member signs in with both factors and uses every page", async ({ page })
     page.getByText("6.3% below $160.00, the highest close of the past year (10 Dec 2026)"),
   ).toBeVisible();
   await expect(page.getByTestId("forecast-chart").locator("canvas").first()).toBeVisible();
+  await expect(
+    page.getByText(
+      "From the ledger, as recorded each week. The dotted line is how often such a fall followed " +
+        "NVDA's weeks since 1999.",
+      { exact: true },
+    ),
+  ).toBeVisible();
   await fits(page);
   await shot(page, "7-risk");
 
   // --- the record --------------------------------------------------------------------------------
   await open(page, "Record");
-  await expect(page.getByTestId("integrity")).toHaveText("3 entries, each chained to the one before.");
+  await expect(page.getByTestId("integrity")).toHaveText("5 entries, each chained to the one before.");
   await expect(page.getByTestId("integrity")).toHaveClass("ok");
+  // newest first: the week, its forecast, what followed it, and when it was recorded
   const weeks = page.getByTestId("ledger").locator("tbody tr");
-  await expect(weeks).toHaveCount(3);
-  await expect(weeks.first()).toContainText("Fri 11 Dec 2026");
-  await expect(weeks.first()).toContainText("23%");
-  await expect(weeks.last()).toContainText("Fri 27 Nov 2026");
-  await expect(weeks.last()).toContainText("19%");
+  await expect(weeks).toHaveCount(5);
+  const cells = (row: number) => weeks.nth(row).locator("td");
+  const recorded = /^\d{1,2} [A-Z][a-z]{2} \d{4}, \d\d:\d\d$/;
+  await expect(cells(0)).toHaveText(["Fri 11 Dec 2026", "23%", "not known yet", recorded]);
+  await expect(cells(1)).toHaveText(["Fri 4 Dec 2026", "21%", "not known yet", recorded]);
+  await expect(cells(2)).toHaveText(["Fri 27 Nov 2026", "19%", "not known yet", recorded]);
+  await expect(cells(3)).toHaveText(["Fri 4 Sep 2026", "20%", "no such fall", recorded]);
+  await expect(cells(4)).toHaveText(["Fri 7 Aug 2026", "22%", "a fall of over 20%", recorded]);
+  await expect(page.getByTestId("outcomes")).toHaveText(
+    "Of 2 forecasts whose 13 weeks are over, 1 was followed by a fall of more than 20%. On " +
+      "average they had put the chance of such a fall at 21%. It takes years of these to judge " +
+      "the model.",
+  );
   const alerts = page.getByTestId("alerts").locator("li");
   await expect(alerts).toHaveCount(2);
   await expect(alerts.first()).toContainText("not delivered to your phone");

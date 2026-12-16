@@ -317,6 +317,7 @@ def test_an_evening_then_a_quiet_second_run_then_the_next_week(job):
     assert summary["forecast"]["p_dd"] == db.tables["ledger"][0]["details"]["p_dd"]
     assert summary["model"]["refit_due"] is False and summary["frequencies"]["weeks"] > 100
     assert summary["risk"]["session"] == "2026-12-15"
+    assert summary["outcomes"] == {}  # 11 Dec's forecast has 13 weeks to run
     assert json.loads(job.anchor.read_text(encoding="utf-8"))["entries"] == 1
 
     second = job.run(LATER)
@@ -344,6 +345,30 @@ def test_a_dry_run_reads_and_decides_but_writes_and_sends_nothing(job):
     lines = job.run(dry_run=True)
     assert lines[0] == "as of 2026-12-15" and lines[-1] == "dry run: nothing written or sent"
     assert job.db.writes == [] and job.telegram.sent == [] and not job.anchor.exists()
+
+
+def past_forecast(decided_on: str) -> dict:
+    """A ledger entry from an earlier week, as the daily job wrote it then."""
+    return {
+        "decided_on": decided_on,
+        "config": ledger.CONFIG,
+        "model_version": "y_dd-r97-000000000000",
+        "target_pct": None,
+        "position_pct": None,
+        "inputs_sha256": "0" * 64,
+        "details": {"p_dd": 0.2},
+    }
+
+
+def test_each_past_forecast_gets_what_followed_once_its_13_weeks_are_over(job):
+    job.db.insert("ledger", [past_forecast("2026-08-21"), past_forecast("2026-09-18")])
+    job.run()
+    outcomes = job.db.tables["status"][0]["summary"]["outcomes"]
+    # the made-up closes never fall 20%; 21 Aug's 13 weeks end at 20 Nov's trade, on Monday
+    # 23 Nov, and 18 Sep's run past 15 Dec
+    assert outcomes == {"2026-08-21": {"fell": False, "ends": "2026-11-23"}}
+    job.run(LATER, failing={"yahoo"})  # without Yahoo's closes, the last run's outcomes stand
+    assert job.db.tables["status"][0]["summary"]["outcomes"] == outcomes
 
 
 def test_an_undelivered_alert_is_logged_once_and_sent_on_a_later_run(job):

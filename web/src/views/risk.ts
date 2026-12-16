@@ -24,9 +24,10 @@ export function risk(ctx: Context): View {
             h("p", { class: "big", "data-testid": "p-dd" }, formatPct(forecast.pDd, 0)),
             h(
               "p",
-              {},
-              "The chance that NVDA closes more than 20% below its highest close since ",
-              `${formatDay(forecast.decidedOn, true)}, at some point in the 13 weeks after it.`,
+              { "data-testid": "p-dd-means" },
+              `Made after the close on ${formatDay(forecast.decidedOn, true)}: the chance that, `,
+              "in the 13 weeks from the next session's close, NVDA closes more than 20% below its ",
+              "highest close since then.",
             ),
             frequencies === null
               ? null
@@ -94,9 +95,21 @@ export function risk(ctx: Context): View {
     .filter((e) => e.config === "no-edge" && e.pDd !== null)
     .map((e) => ({ session: e.decidedOn, value: e.pDd ?? 0 }));
   if (weekly.length > 1) {
-    const chart = forecastChart(weekly, frequencies?.yDd ?? null);
+    const base = frequencies === null ? null : { rate: frequencies.yDd, title: `since ${since}` };
+    const chart = forecastChart(weekly, base);
     dispose = chart.dispose;
-    element.append(card("Each week's forecast", chart.element, muted("From the ledger, as recorded each week.")));
+    element.append(
+      card(
+        "Each week's forecast",
+        chart.element,
+        muted(
+          "From the ledger, as recorded each week.",
+          base === null
+            ? null
+            : ` The dotted line is how often such a fall followed NVDA's weeks since ${since}.`,
+        ),
+      ),
+    );
   }
 
   element.append(

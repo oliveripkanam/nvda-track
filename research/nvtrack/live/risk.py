@@ -15,12 +15,15 @@ No buy-or-sell rule passed the holdouts, so the site shows risk, not recommendat
   shows) or held a fall of more than 20% (``y_dd``). The labels are the research code's
   (:mod:`nvtrack.labels`), with Ken French's monthly T-bill return spread over each month's
   sessions, on the same rows: decisions with ``WARMUP`` sessions of history.
+* **What followed each forecast.** Once a forecast's 13 weeks have passed, whether the fall it
+  gave a chance of happened: its label, worked out the same way.
 """
 
 from __future__ import annotations
 
 import hashlib
 import math
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 import numpy as np
@@ -211,3 +214,35 @@ def frequencies(adjclose: pd.Series, monthly_rf: pd.Series) -> Frequencies | Non
         first=pd.Timestamp(decided[0]),
         last=pd.Timestamp(decided[-1]),
     )
+
+
+@dataclass(frozen=True)
+class Outcome:
+    fell: bool  # y_dd: a close more than 20% below its running peak within the 13 weeks
+    ends: pd.Timestamp  # the close the 13 weeks end at
+
+    def to_json(self) -> dict:
+        return {"fell": self.fell, "ends": _day(self.ends)}
+
+
+def outcomes(adjclose: pd.Series, decided: Iterable[pd.Timestamp]) -> dict[pd.Timestamp, Outcome]:
+    """What followed the forecasts made after the closes of ``decided``, for those whose 13
+    weeks have passed: the label they forecast (``y_dd``), worked out by the research code
+    (:mod:`nvtrack.labels`) on the same adjusted closes as the forecasts."""
+    returns = adjclose.astype("float64").pct_change().iloc[1:]
+    if returns.empty:
+        return {}
+    days = pd.DatetimeIndex(returns.index)
+    schedule = weekly_schedule(days)
+    no_bills = pd.Series(0.0, index=days)  # y_dd doesn't use the T-bill rate
+    labels = make_labels(returns.to_frame("NVDA"), no_bills, schedule)
+    fell = labels.y_dd["NVDA"]
+    found: dict[pd.Timestamp, Outcome] = {}
+    for d in decided:
+        day = to_date(d)
+        if day not in fell.index:
+            continue
+        value, end = fell.loc[day], labels.label_end.loc[day]
+        if np.isfinite(value) and not pd.isna(end):
+            found[day] = Outcome(fell=bool(value == 1.0), ends=pd.Timestamp(end))
+    return found

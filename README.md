@@ -150,7 +150,9 @@ in summer). Each run:
   falls of 20%, 30%, 40% and 50% below its highest close of the past year;
 - once a week has closed, records the drawdown forecast and the risk figures in the
   hash-chained ledger, and commits the chain's length and last hash to this repository's
-  `ledger` branch, so the record can't be quietly rewritten (the branch holds no data);
+  `ledger` branch, so the record can't be quietly rewritten (the branch holds no data),
+  and, for each forecast whose 13 weeks are over, works out whether the fall it gave a chance
+  of happened;
 - sends what it found to Telegram, and pings healthchecks.io, which alerts you if a run
   fails or none arrives.
 
@@ -227,8 +229,8 @@ until both are given. Its pages:
 - **Risk:** the chance of a fall of more than 20% within 13 weeks (the forecast that passed
   its tests), how often such falls and 13-week gains over T-bills have happened, and the
   current volatility and distance from the year's high.
-- **Record:** every weekly forecast in the ledger, checked against its public anchor, and
-  every alert.
+- **Record:** every weekly forecast in the ledger, checked against its public anchor, with
+  what followed each once its 13 weeks are over, and every alert.
 - **About:** how it was tested, the data sources and signing out.
 
 It makes no buy or sell calls (see Status). The code is in [web/](web/); it reads only what

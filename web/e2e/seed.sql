@@ -34,7 +34,20 @@ insert into public.prices (session, close_usd, usd_per_gbp, sources) values
 
 insert into public.splits (ex_date, ratio) values ('2026-03-02', 4);
 
--- three weekly forecasts; the trigger numbers, stamps and chains them
+-- five weekly forecasts; the trigger numbers, stamps and chains them. The 13 weeks of the first
+-- two are over, so the status below says what followed them. In these closes the lowest after
+-- both is 97.66 on 8 Oct 2026: 28% below the 134.90 of 10 Aug, the trade after 7 Aug's
+-- forecast, but only 16% below the 116.32 of 7 Sep, the trade after 4 Sep's.
+insert into public.ledger (decided_on, config, model_version, inputs_sha256, details) values (
+  '2026-08-07', 'no-edge', 'y_dd-r97-abcdef123456',
+  encode(sha256(convert_to('made-up inputs for 2026-08-07', 'UTF8')), 'hex'),
+  '{"p_dd": 0.22, "features": {}, "refit": 97, "valid_until": "2027-01-08", "reference_difference": 0}'
+);
+insert into public.ledger (decided_on, config, model_version, inputs_sha256, details) values (
+  '2026-09-04', 'no-edge', 'y_dd-r97-abcdef123456',
+  encode(sha256(convert_to('made-up inputs for 2026-09-04', 'UTF8')), 'hex'),
+  '{"p_dd": 0.20, "features": {}, "refit": 97, "valid_until": "2027-01-08", "reference_difference": 0}'
+);
 insert into public.ledger (decided_on, config, model_version, inputs_sha256, details) values (
   '2026-11-27', 'no-edge', 'y_dd-r97-abcdef123456',
   encode(sha256(convert_to('made-up inputs for 2026-11-27', 'UTF8')), 'hex'),
@@ -88,11 +101,15 @@ insert into public.status (id, as_of, checked_at, stale, message, summary) value
     "frequencies": {
       "y_up": 0.58, "y_dd": 0.31, "weeks": 1442, "first": "1999-01-29", "last": "2026-09-11"
     },
+    "outcomes": {
+      "2026-08-07": {"fell": true, "ends": "2026-11-09"},
+      "2026-09-04": {"fell": false, "ends": "2026-12-07"}
+    },
     "model": {
       "version": "y_dd-r97-abcdef123456", "refit": 97, "first_forecast": "2026-01-09",
       "next_refit": "2027-01-08", "refit_due": false
     },
     "alerts": {"sent": 1, "failed": 1, "already_sent": 0},
-    "ledger": {"entries": 3, "recorded": 1}
+    "ledger": {"entries": 5, "recorded": 1}
   }'
 );

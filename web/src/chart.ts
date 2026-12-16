@@ -144,9 +144,14 @@ export function priceChart(points: readonly Point[], markers: readonly Marker[],
   return { element, dispose: () => api.remove() };
 }
 
+export interface BaseRate {
+  readonly rate: number; // how often it happened, as a fraction
+  readonly title: string; // the line's label, such as "since 1999"
+}
+
 /** The weekly forecasts from the ledger, as percentages, with the historical frequency. The
  * scale starts at 0% and takes in the frequency, so small changes don't look large. */
-export function forecastChart(points: readonly Point[], base: number | null): Drawn {
+export function forecastChart(points: readonly Point[], base: BaseRate | null): Drawn {
   const box = h("div", { class: "chart small", "data-testid": "forecast-chart" });
   const api = chart(box);
   const colours = palette();
@@ -158,19 +163,19 @@ export function forecastChart(points: readonly Point[], base: number | null): Dr
       const info = fitted();
       const range = info?.priceRange;
       if (info === null || range === null || range === undefined) return info;
-      const top = Math.max(range.maxValue, base === null ? 0 : base * 100);
+      const top = Math.max(range.maxValue, base === null ? 0 : base.rate * 100);
       return { ...info, priceRange: { minValue: 0, maxValue: top } };
     },
   });
   series.setData(points.map((p) => ({ time: p.session as Time, value: p.value * 100 })));
   if (base !== null) {
     series.createPriceLine({
-      price: base * 100,
+      price: base.rate * 100,
       color: colours.text,
       lineWidth: 1,
       lineStyle: LineStyle.Dotted,
-      axisLabelVisible: false,
-      title: "how often it happened",
+      axisLabelVisible: true,
+      title: base.title,
     });
   }
   whenSized(api, () => api.timeScale().fitContent());

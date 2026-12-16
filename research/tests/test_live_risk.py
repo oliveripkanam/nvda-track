@@ -188,3 +188,27 @@ def test_a_steady_fall_never_beat_t_bills_and_always_fell():
 def test_no_frequencies_without_a_year_of_history_and_13_weeks_after():
     assert risk.frequencies(steady(300, 0.005), bills()) is None
     assert risk.frequencies(steady(1, 0.005), bills()) is None
+
+
+# --- what followed each forecast ------------------------------------------------------------
+
+
+def test_a_fall_counts_only_once_the_forecast_s_13_weeks_have_begun():
+    """The 13 weeks start at the close of the session after the forecast (labels.py): a fall
+    on that session comes before them, and a fall a week into them counts."""
+    index = sessions(400)
+    before, after = pd.Timestamp("2026-03-06"), pd.Timestamp("2026-03-13")  # Fridays
+    trade = pd.Timestamp("2026-03-16")  # the Monday after ``after``: the fall comes here
+    adjclose = pd.Series(np.where(index < trade, 100.0, 70.0), index=index)
+    found = risk.outcomes(adjclose, [before, after])
+    assert found[before].fell and not found[after].fell
+    # 13 decisions on, the 13 weeks end at the next trade (5 Jun's, on Monday 8 Jun)
+    assert found[before].ends == pd.Timestamp("2026-06-08")
+    assert found[before].to_json() == {"fell": True, "ends": "2026-06-08"}
+
+
+def test_only_forecasts_whose_13_weeks_are_over_get_an_outcome():
+    adjclose = steady(400, -0.01)
+    tuesday, recent = pd.Timestamp("2026-03-10"), pd.Timestamp("2026-12-11")
+    assert risk.outcomes(adjclose, [tuesday, recent]) == {}  # not a decision; not over yet
+    assert risk.outcomes(adjclose.iloc[:1], [recent]) == {}

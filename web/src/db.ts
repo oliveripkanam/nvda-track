@@ -78,6 +78,12 @@ export interface Frequencies {
   readonly last: Day;
 }
 
+/** What followed a weekly forecast, once its 13 weeks were over. */
+export interface Outcome {
+  readonly fell: boolean; // NVDA closed more than 20% below its highest close in that time
+  readonly ends: Day; // the close the 13 weeks ended at
+}
+
 export interface SourceState {
   readonly name: string;
   readonly ok: boolean;
@@ -94,7 +100,22 @@ export interface Status {
   readonly risk: RiskNow | null;
   readonly forecast: Forecast | null;
   readonly frequencies: Frequencies | null;
+  readonly outcomes: ReadonlyMap<Day, Outcome>; // by the day each forecast was made
   readonly nextRefit: Day | null;
+}
+
+function parseOutcomes(x: unknown): Map<Day, Outcome> {
+  const found = new Map<Day, Outcome>();
+  if (!isObject(x)) return found;
+  for (const [key, value] of Object.entries(x)) {
+    if (!isObject(value)) continue;
+    const decided = day(key);
+    const ends = day(value.ends);
+    const fell = value.fell;
+    if (decided === null || ends === null || typeof fell !== "boolean") continue;
+    found.set(decided, { fell, ends });
+  }
+  return found;
 }
 
 export function parseStatus(row: Json): Status {
@@ -145,6 +166,7 @@ export function parseStatus(row: Json): Status {
       yUp === null || yDd === null || first === null || last === null
         ? null
         : { yUp, yDd, weeks: num(frequencies?.weeks) ?? 0, first, last },
+    outcomes: parseOutcomes(summary.outcomes),
     nextRefit: day(model?.next_refit),
   };
 }

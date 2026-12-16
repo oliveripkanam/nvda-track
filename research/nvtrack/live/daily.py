@@ -472,6 +472,22 @@ def run(
             sources["french"] = {"ok": False, "error": _describe(error)}
     if frequencies is None:
         frequencies = before.get("frequencies")
+    outcomes: dict[str, Any] | None = None
+    if adjclose is not None:
+        try:
+            decided = [to_date(r["decided_on"]) for r in recorded_rows]
+            found_outcomes = risk.outcomes(adjclose, decided)
+        except Exception as error:  # a bug, not the data: say so, and keep the last run's
+            notices.append(
+                Notice(
+                    f"error:outcomes:{plan.expected:%Y-%m-%d}",
+                    f"What followed the past forecasts couldn't be worked out: {_describe(error)}.",
+                )
+            )
+        else:
+            outcomes = {f"{d:%Y-%m-%d}": o.to_json() for d, o in sorted(found_outcomes.items())}
+    if outcomes is None:
+        outcomes = before.get("outcomes")
     now_risk = risk.risk(closes, splits)
     if latest is not None:
         then = risk.risk(closes.loc[: latest.decided_on], splits)
@@ -510,6 +526,7 @@ def run(
         "risk": now_risk.to_json() if now_risk is not None else None,
         "forecast": latest.to_json() if latest is not None else before.get("forecast"),
         "frequencies": frequencies,
+        "outcomes": outcomes,
         "model": {
             "version": version,
             "refit": model.refit,

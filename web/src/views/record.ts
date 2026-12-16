@@ -2,9 +2,12 @@
  * alert. */
 
 import { ANCHOR_URL } from "../config";
+import type { Outcome } from "../db";
 import { h } from "../dom";
 import { formatDay, formatMoment, formatPct } from "../format";
 import { integrity, parseAnchor, type Anchor } from "../integrity";
+import type { Day } from "../market";
+import { followed, scored } from "../outcomes";
 import { card, muted, type Context, type View } from "./common";
 import { alertItem } from "./overview";
 
@@ -36,6 +39,8 @@ export function record(ctx: Context): View {
   if (ANCHOR_URL !== null) void fetchAnchor().then((anchor) => show(anchor));
 
   const weeks = s.ledger.filter((e) => e.config === "no-edge").reverse();
+  const outcomes = s.status?.outcomes ?? new Map<Day, Outcome>();
+  const soFar = scored(weeks, outcomes);
   const element = h(
     "div",
     { class: "stack" },
@@ -60,7 +65,14 @@ export function record(ctx: Context): View {
             h(
               "thead",
               {},
-              h("tr", {}, h("th", {}, "Week to"), h("th", {}, "Chance of a big fall"), h("th", {}, "Recorded")),
+              h(
+                "tr",
+                {},
+                h("th", {}, "Week to"),
+                h("th", {}, "Chance of a big fall"),
+                h("th", {}, "What followed"),
+                h("th", {}, "Recorded"),
+              ),
             ),
             h(
               "tbody",
@@ -71,14 +83,16 @@ export function record(ctx: Context): View {
                   {},
                   h("td", {}, formatDay(e.decidedOn, true)),
                   h("td", {}, e.pDd === null ? "—" : formatPct(e.pDd, 0)),
-                  h("td", {}, formatMoment(e.recordedAt)),
+                  h("td", {}, followed(outcomes.get(e.decidedOn))),
+                  h("td", { class: "muted" }, formatMoment(e.recordedAt)),
                 ),
               ),
             ),
           ),
+      soFar === null ? null : h("p", { "data-testid": "outcomes" }, soFar),
       muted(
-        "Each forecast is scored once its 13 weeks have passed, and the scores will appear here as ",
-        "they come in.",
+        "Once a forecast's 13 weeks are over, the daily job adds what followed: whether NVDA ",
+        "closed more than 20% below its highest close in that time.",
       ),
     ),
     card(
