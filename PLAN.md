@@ -1,4 +1,4 @@
-# nvda-track: plan (v1.6, 2026-12-16)
+# nvda-track: plan (v1.7, 2026-12-16)
 
 > A decision-support tool for one person's NVDA position. **Not financial advice.**
 > The models, tests and pass/fail rules are frozen in [docs/PREREGISTRATION.md](docs/PREREGISTRATION.md) (v1, 2026-12-15). Where it differs from §6 or §7 it wins; its §12 lists the differences and why.
@@ -330,13 +330,17 @@ Full report in `docs/baselines.md` (rerun with `python -m nvtrack.baseline_repor
 
 ## 9. Website (private, single user)
 
-1. **Overview.** Price chart with trend lines and past signals. Current state (Buy/Wait or Hold/Trim/Exit) with its probability, uncertainty band and top drivers. A data-freshness indicator.
-2. **Positions.** Add lots (date, price, quantity, fees, account type). P&L in USD and GBP. A recommendation per lot. Your own hard rules.
-3. **Risk & events.** Forecast volatility; P(drawdown > 20% within 13 weeks); filing events; insider and short-interest changes; macro regime.
-4. **Report card.** Timing value and results vs buy-and-hold and the baselines, with confidence intervals. Calibration plot. Model versions. "Ledger intact" check.
-5. **Methodology.** Pre-registration, frozen validation results, data sources and licences, limitations.
+Built in phase 8 for the route the holdout chose: **no validated edge** (phase 6), so the site makes no buy or sell calls. What it shows:
 
-**Stack:** Vite + TypeScript + supabase-js + lightweight-charts (Apache-2.0), built by GitHub Actions and deployed to GitHub Pages.
+1. **Overview.** A data-freshness notice from the daily job's status (a warning if the data is stale or no run for 30 hours). NVDA's latest close and day change. A split-adjusted price chart (3M/1Y/5Y/All, log scale beyond a year) with your buys and rule levels. Your open position in USD and GBP. Your rules nearest to being crossed. The latest alerts.
+2. **Lots.** Add, edit, sell, unsell and delete lots: date, shares and price as traded, fees in GBP, account type (taxable, ISA, pension), and your own exchange rate or FRED's for that day. Cost, value and gain in USD and GBP after splits. Your own stop loss, trailing stop and take profit with each one's level and distance from the close. These are computed exactly as the daily job computes them: a shared fixture (`web/tests/fixtures/rules.json`) is checked by both test suites.
+3. **Risk.** The validated forecast, P(a close more than 20% below its running peak within 13 weeks), with how often that has happened. The 13-week comparison with T-bills as a frequency only, labelled "no validated skill". Volatility over 63 sessions and the distance from the year's high. The weekly forecasts from the ledger.
+4. **Record.** "Ledger intact": the database recomputes the chain, and the site compares it with the public anchor on the `ledger` branch. The weekly forecasts and every alert.
+5. **About.** How it was tested, data sources and licences (FRED's terms, TradingView's notice), signing out.
+
+**Access.** Your password, then a code from an authenticator app (TOTP, free on every Supabase project [docs]). Row-level security admits only a member whose token carries `aal2`, the level Supabase grants once the code is verified, so a password alone shows nothing [docs]. Sign-ups are switched off once your account exists.
+
+**Stack:** Vite + TypeScript + supabase-js + lightweight-charts (Apache-2.0), with no other runtime dependencies. Every piece of text goes into the page as text, never as HTML, and a content security policy allows scripts only from the site itself. GitHub Actions builds it and deploys it to GitHub Pages once the repo is public. CI runs the whole site on a phone-sized browser (Playwright) against a local copy of the database seeded with made-up data, from sign-in with both factors to a lot's sale and deletion.
 
 ## 10. Repo layout
 
@@ -354,9 +358,9 @@ nvda-track/
 │  │                      bootstrap, power, trial registry, synthetic markets, calibration
 │  ├─ nvtrack/live/       the daily job: prices, rules, model, risk, ledger, notify, supabase, daily
 │  └─ tests/              offline tests on synthetic data; `-m live` smoke tests
-├─ web/                   Vite + TS site (phase 8)
+├─ web/                   the website: src/ (Vite + TS), tests/ (unit), e2e/ (Playwright)
 ├─ supabase/              migrations/ (schema, RLS, grants, append-only triggers), tests/ (pgTAP)
-├─ .github/workflows/     ci.yml, research.yml, daily.yml, pages.yml (phase 8)
+├─ .github/workflows/     ci.yml, research.yml, daily.yml, pages.yml
 └─ data/                  local Parquet store (gitignored, never committed)
 ```
 

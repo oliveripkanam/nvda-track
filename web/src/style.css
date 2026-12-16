@@ -255,6 +255,12 @@ button.danger {
   border-color: var(--bad);
 }
 
+/* "Sign out" under a sign-in form's button, not beside it */
+.card.narrow > button.link {
+  display: block;
+  margin-top: 0.5rem;
+}
+
 button.link {
   background: none;
   border: none;
@@ -384,6 +390,7 @@ ul.alerts li {
 
 img.qr {
   display: block;
+  margin: 0.5rem auto;
   width: 200px;
   height: 200px;
   background: #fff;

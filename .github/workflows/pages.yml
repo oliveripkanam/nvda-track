@@ -1,0 +1,87 @@
+name: pages
+
+# Builds the website (web/) and publishes it on GitHub Pages (README, "Website"). It publishes
+# only from the public repository (Pages is free there) and once the site's settings are saved
+# as secrets: SUPABASE_URL (the daily job's too) and SUPABASE_PUBLISHABLE_KEY. Both end up in
+# the site's code, as they are meant to: the database's row-level security guards the data.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "web/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: read # configure-pages checks that Pages publishes from GitHub Actions
+    env:
+      CONFIGURED: ${{ secrets.SUPABASE_URL != '' && secrets.SUPABASE_PUBLISHABLE_KEY != '' }}
+    outputs:
+      built: ${{ steps.upload.outcome == 'success' }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: web
+    steps:
+      - name: Not set up yet
+        if: env.CONFIGURED != 'true'
+        working-directory: .
+        run: >-
+          echo "::notice::Add the SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY secrets to
+          publish the site (README, \"Website\")."
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.CONFIGURED == 'true'
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: env.CONFIGURED == 'true'
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install
+        if: env.CONFIGURED == 'true'
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Build
+        if: env.CONFIGURED == 'true'
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+          VITE_GITHUB_REPOSITORY: ${{ github.repository }}
+        run: npm run build
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+        if: env.CONFIGURED == 'true'
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        id: upload
+        if: env.CONFIGURED == 'true'
+        with:
+          path: web/dist
+
+  deploy:
+    needs: build
+    if: ${{ needs.build.outputs.built == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        id: deployment

@@ -33,9 +33,9 @@ The design, evidence and validation plan are in [PLAN.md](PLAN.md).
   alone. The forecast of beating T-bills over 13 weeks failed, so the site shows only how
   often that has happened, labelled "no validated skill".
 - **Written and tested, waiting for your accounts:** phase 7, the daily job (below, "Daily
-  job"). Its gate is two weeks of clean runs.
-- **Next:** phase 8, the website. Later, the semiconductor universe (U2) also needs the
-  Tiingo account.
+  job"), whose gate is two weeks of clean runs; and phase 8, the website (below,
+  "Website"), which goes live once the repository is public.
+- **Later:** the semiconductor universe (U2) also needs the Tiingo account.
 
 ## Layout
 
@@ -71,10 +71,12 @@ research/nvtrack/
 research/tests/    offline tests on synthetic data, plus opt-in live checks
 supabase/          the website's database: migrations/ (tables, row-level security, grants,
                    the ledger's append-only rules) and tests/ (pgTAP tests of all of that)
+web/               the website: src/ (TypeScript, built with Vite), tests/ (unit tests),
+                   e2e/ (the whole site on a phone-sized browser, with made-up data)
 docs/              generated reports with summary statistics only, never data
 docs/results/      the trial registry (every configuration evaluated, hash-chained), the
                    machine-readable results, the data's digests and the drawdown model
-.github/workflows/ ci (tests), research (heavy runs), daily (the daily job)
+.github/workflows/ ci (tests), research (heavy runs), daily (the daily job), pages (the site)
 ```
 
 ## Setup
@@ -210,6 +212,69 @@ gh workflow run daily.yml -f accept_move=2026-12-14
 ```
 
 or the same from Actions, daily, Run workflow.
+
+## Website
+
+A private site for your phone or computer, served free by GitHub Pages. You sign in with your
+password and then a code from an authenticator app, and the database shows nothing to anyone
+until both are given. Its pages:
+
+- **Overview:** whether the data is up to date, NVDA's latest close and chart, what your open
+  lots are worth, and your rules nearest to being crossed.
+- **Lots:** add the shares you bought, with a stop loss, trailing stop or take profit if you
+  like; mark them sold, edit or delete them. Each lot shows its cost and value in dollars and
+  pounds and how far each rule is from the close. Splits are applied for you.
+- **Risk:** the chance of a fall of more than 20% within 13 weeks (the forecast that passed
+  its tests), how often such falls and 13-week gains over T-bills have happened, and the
+  current volatility and distance from the year's high.
+- **Record:** every weekly forecast in the ledger, checked against its public anchor, and
+  every alert.
+- **About:** how it was tested, the data sources and signing out.
+
+It makes no buy or sell calls (see Status). The code is in [web/](web/); it reads only what
+the daily job publishes, so it fills in after the job's first run.
+
+### Setting it up
+
+After the daily job's Supabase project (above, step 1):
+
+1. **Your account.** In the Supabase dashboard, open Authentication, Users, Add user, Create
+   new user. Give your email and a long password, and tick Auto Confirm User.
+2. **Make it the member.** In the SQL Editor, run this with your email:
+
+   ```sql
+   insert into private.members (user_id)
+   select id from auth.users where email = 'you@example.com';
+   ```
+
+3. **Close sign-ups.** In Authentication, Sign In / Providers, turn off "Allow new users to
+   sign up". Nobody else needs an account, and an account outside the member list sees
+   nothing anyway.
+4. **The publishable key.** In Settings, API Keys, copy the publishable key
+   (`sb_publishable_...`) and add it as the repository secret `SUPABASE_PUBLISHABLE_KEY`.
+   `SUPABASE_URL` is already there for the daily job. Both go into the site's code, as they
+   are meant to: the database's row-level security decides what they can reach.
+5. **Publish it.** Pages is free only for public repositories, so this waits until the
+   repository is public. Then, in the repository's Settings, Pages, set Source to GitHub
+   Actions, and run Actions, pages, Run workflow. The site is at
+   `https://<your GitHub username>.github.io/nvda-track/`, and every change to `web/` on
+   `main` republishes it.
+6. **Sign in.** The first time, the site asks you to add it to an authenticator app (such as
+   Google Authenticator, Microsoft Authenticator or 1Password): on your phone the button
+   opens the app; on a computer, scan the QR code. Keep a copy of the key shown under the
+   code somewhere safe, such as your password manager: with it you can add the site to a new
+   phone.
+
+Two-factor sign-in needs nothing switched on: Supabase allows authenticator codes on every
+project by default.
+
+**If you lose your authenticator and the key,** remove the old one in the SQL Editor, then
+sign in with your password and add the site to your app again:
+
+```sql
+delete from auth.mfa_factors
+where user_id = (select id from auth.users where email = 'you@example.com');
+```
 
 ## Data
 

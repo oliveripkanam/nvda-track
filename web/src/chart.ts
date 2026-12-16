@@ -9,6 +9,7 @@ import {
   PriceScaleMode,
   createChart,
   createSeriesMarkers,
+  type AutoscaleInfo,
   type IChartApi,
   type SeriesMarker,
   type Time,
@@ -38,6 +39,26 @@ function chart(container: HTMLElement): IChartApi {
     timeScale: { borderVisible: false },
     handleScroll: { vertTouchDrag: false },
   });
+}
+
+/** Runs ``then`` once the chart has a width. A chart is made before its page is on screen, and
+ * fitting a range to a chart with no width squeezes the data against its right edge. */
+function whenSized(api: IChartApi, then: () => void): void {
+  const timeScale = api.timeScale();
+  if (timeScale.width() > 0) {
+    then();
+    return;
+  }
+  const element = api.chartElement();
+  const sized = (width: number) => {
+    if (width <= 0) return;
+    timeScale.unsubscribeSizeChange(sized);
+    // by the next frame the chart may be gone, if you have moved to another page
+    requestAnimationFrame(() => {
+      if (element.isConnected) then();
+    });
+  };
+  timeScale.subscribeSizeChange(sized);
 }
 
 export interface Marker {
@@ -118,12 +139,13 @@ export function priceChart(points: readonly Point[], markers: readonly Marker[],
     button.addEventListener("click", () => show(months, button));
     buttons.append(button);
   }
-  const first = buttons.children[1];
-  if (first instanceof HTMLButtonElement) requestAnimationFrame(() => show(12, first));
+  const year = buttons.children[1];
+  if (year instanceof HTMLButtonElement) whenSized(api, () => show(12, year));
   return { element, dispose: () => api.remove() };
 }
 
-/** The weekly forecasts from the ledger, as percentages, with the historical frequency. */
+/** The weekly forecasts from the ledger, as percentages, with the historical frequency. The
+ * scale starts at 0% and takes in the frequency, so small changes don't look large. */
 export function forecastChart(points: readonly Point[], base: number | null): Drawn {
   const box = h("div", { class: "chart small", "data-testid": "forecast-chart" });
   const api = chart(box);
@@ -132,6 +154,13 @@ export function forecastChart(points: readonly Point[], base: number | null): Dr
     color: colours.line,
     lineWidth: 2,
     priceFormat: { type: "custom", formatter: (x: number) => `${x.toFixed(0)}%`, minMove: 1 },
+    autoscaleInfoProvider: (fitted: () => AutoscaleInfo | null): AutoscaleInfo | null => {
+      const info = fitted();
+      const range = info?.priceRange;
+      if (info === null || range === null || range === undefined) return info;
+      const top = Math.max(range.maxValue, base === null ? 0 : base * 100);
+      return { ...info, priceRange: { minValue: 0, maxValue: top } };
+    },
   });
   series.setData(points.map((p) => ({ time: p.session as Time, value: p.value * 100 })));
   if (base !== null) {
@@ -144,6 +173,6 @@ export function forecastChart(points: readonly Point[], base: number | null): Dr
       title: "how often it happened",
     });
   }
-  api.timeScale().fitContent();
+  whenSized(api, () => api.timeScale().fitContent());
   return { element: box, dispose: () => api.remove() };
 }

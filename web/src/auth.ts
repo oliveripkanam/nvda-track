@@ -171,7 +171,12 @@ export async function enrolmentScreen(done: () => Promise<void>): Promise<HTMLEl
       h("p", {}, h("a", { href: data.totp.uri, class: "button" }, "Open in your authenticator app")),
       h("p", { class: "muted" }, "On another device, scan this code instead:"),
       h("img", { src: qr, alt: "QR code for your authenticator app", class: "qr", width: 200 }),
-      h("p", { class: "muted" }, "Or type this key into the app:"),
+      h(
+        "p",
+        { class: "muted" },
+        "Or type this key into the app. Keep a copy of it somewhere safe, such as your password ",
+        "manager: with it you can add the site to a new phone.",
+      ),
       h("p", { class: "secret", "data-testid": "totp-secret" }, grouped(data.totp.secret)),
       h("label", { for: "code" }, "Code"),
       code,

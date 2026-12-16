@@ -82,23 +82,12 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      # exactly the reviewed lockfile's packages, with no install scripts
       - name: Install
         id: install
-        run: |
-          if [ -f package-lock.json ]; then
-            npm ci --ignore-scripts --no-audit --no-fund
-          else
-            # no lockfile yet: this run makes one, kept below to be reviewed and committed
-            npm install --ignore-scripts --no-audit --no-fund
-            echo "made_lockfile=true" >> "$GITHUB_OUTPUT"
-          fi
-      - name: Keep the new lockfile
-        if: ${{ steps.install.outputs.made_lockfile == 'true' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: web-lockfile
-          path: web/package-lock.json
-          retention-days: 7
+        run: npm ci --ignore-scripts --no-audit --no-fund
       # once the install works, every check runs, so one run reports every problem
       - name: Types
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
