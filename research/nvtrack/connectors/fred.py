@@ -27,8 +27,6 @@ St. Louis.
 from __future__ import annotations
 
 import io
-import logging
-from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
@@ -36,7 +34,7 @@ import pandas as pd
 import requests
 
 from nvtrack.config import fred_api_key, user_agent
-from nvtrack.http import HttpClient
+from nvtrack.http import HttpClient, mask, mask_in_logs
 from nvtrack.marketcal import UNIT, nth_federal_bday_after, ny_time
 from nvtrack.pit.store import PointInTimeError, normalize
 
@@ -45,11 +43,8 @@ FRED_API_URL = "https://api.stlouisfed.org/fred/series/observations"
 API_PAGE_LIMIT = 100_000  # the API's largest page
 API_MIN_INTERVAL = 0.5  # seconds; the API allows up to 120 requests a minute
 AVAILABLE_HOUR_ET = 17
-MASK = "***"
 _DATE_HEADERS = ("observation_date", "DATE")
 _MISSING = ("", ".")
-# urllib3 writes request URLs, query string included, into these loggers' records
-_URL_LOGGERS = ("urllib3.connectionpool", "urllib3.util.retry")
 
 
 class FredError(RuntimeError):
@@ -145,42 +140,6 @@ def fred_to_pit(observations: pd.DataFrame, series_id: str) -> pd.DataFrame:
         }
     )
     return normalize(pit)
-
-
-def mask(text: str, secrets: Iterable[str | None]) -> str:
-    """``text`` with every (non-empty) secret replaced by ``MASK``."""
-    for secret in secrets:
-        if secret:
-            text = text.replace(secret, MASK)
-    return text
-
-
-class _MaskSecrets(logging.Filter):
-    """Replaces registered secrets in log records before any handler sees them."""
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.secrets: set[str] = set()
-
-    def filter(self, record: logging.LogRecord) -> bool:
-        if self.secrets:
-            message = record.getMessage()
-            masked = mask(message, self.secrets)
-            if masked != message:
-                record.msg, record.args = masked, None
-        return True
-
-
-_MASK_FILTER = _MaskSecrets()
-
-
-def mask_in_logs(secret: str) -> None:
-    """Keep ``secret`` out of urllib3's log records (its retry warnings print request URLs)."""
-    _MASK_FILTER.secrets.add(secret)
-    for name in _URL_LOGGERS:
-        logger = logging.getLogger(name)
-        if _MASK_FILTER not in logger.filters:
-            logger.addFilter(_MASK_FILTER)
 
 
 class FredClient:

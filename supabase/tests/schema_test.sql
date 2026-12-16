@@ -2,7 +2,7 @@
 -- ledger can only grow, with every entry chained to the one before. Run: supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(43);
+select plan(47);
 
 insert into auth.users (id, email) values
   ('00000000-0000-4000-8000-00000000000a', 'member@example.com'),
@@ -29,9 +29,21 @@ select ok(
 -- the daily job (secret key)
 set local role service_role;
 select lives_ok(
-  $$ insert into public.prices (session, close_usd, adjclose_usd, usd_per_gbp, sources)
-     values ('2026-12-14', 175.02, 175.02, 1.2681, '{yahoo,tiingo}') $$,
+  $$ insert into public.prices (session, close_usd, usd_per_gbp, sources)
+     values ('2026-12-14', 175.02, 1.2681, '{yahoo,tiingo}') $$,
   'the daily job publishes prices'
+);
+select lives_ok(
+  $$ insert into public.prices (session, close_usd, usd_per_gbp, sources)
+     values ('2026-12-14', 175.03, 1.2681, '{tiingo,yahoo,alpaca}')
+     on conflict (session) do update set close_usd = excluded.close_usd,
+       usd_per_gbp = excluded.usd_per_gbp, sources = excluded.sources $$,
+  'and corrects them'
+);
+select throws_ok(
+  $$ insert into public.prices (session, close_usd, sources)
+     values ('2026-12-15', 176.00, '{yahoo}') $$,
+  '23514', null, 'a close needs two sources that agree'
 );
 select lives_ok(
   $$ insert into public.status (as_of, checked_at, stale) values ('2026-12-14', now(), false) $$,
@@ -78,8 +90,21 @@ select throws_ok(
 );
 select throws_ok($$ delete from public.ledger $$, '42501', null, 'or delete from it');
 select lives_ok(
-  $$ insert into public.alerts (kind, message, delivered) values ('data', 'test', true) $$,
-  'the daily job logs alerts'
+  $$ insert into public.alerts (kind, key, message, delivered)
+     values ('data', 'data:test:2026-12-14', 'test', true),
+            ('rule', 'rule:1:stop_loss:2026-12-14', 'test', false),
+            ('rule', 'rule:1:stop_loss:2026-12-14', 'test', false) $$,
+  'the daily job logs alerts, and failed attempts'
+);
+select throws_ok(
+  $$ insert into public.alerts (kind, key, message, delivered)
+     values ('data', 'data:test:2026-12-14', 'test', true) $$,
+  '23505', null, 'an alert is delivered once per key'
+);
+select throws_ok(
+  $$ insert into public.alerts (kind, key, message, delivered)
+     values ('decision', 'decision:2026-12-14', 'test', true) $$,
+  '23514', null, 'and has a known kind'
 );
 select throws_ok($$ delete from public.alerts $$, '42501', null, 'but cannot delete them');
 
@@ -109,10 +134,10 @@ select results_eq(
   $$ values (3::bigint, true) $$,
   'and can check it'
 );
-select is((select count(*)::int from public.alerts), 1, 'and the alerts');
+select is((select count(*)::int from public.alerts), 3, 'and the alerts');
 select throws_ok(
-  $$ insert into public.prices (session, close_usd, adjclose_usd, sources)
-     values ('2026-12-15', 1, 1, '{}') $$,
+  $$ insert into public.prices (session, close_usd, sources)
+     values ('2026-12-15', 1, '{yahoo,tiingo}') $$,
   '42501', null, 'but cannot publish prices'
 );
 select throws_ok(

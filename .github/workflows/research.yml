@@ -28,7 +28,8 @@ name: research
 # (docs/results/display_model.json). It uses the same cached data as the holdout run, so it too
 # must run within 7 days of that run, and it first reproduces the holdout's skill exactly.
 # display-refit: the yearly refit (docs/PREREGISTRATION.md §10), on freshly downloaded data,
-# once display_model.json's next_refit date has come.
+# once display_model.json's next_refit date has come. It also runs by itself every Saturday,
+# and then does nothing until the refit is due.
 #
 # stamp: timestamps docs/PREREGISTRATION.md as it stands with OpenTimestamps, as
 # docs/PREREGISTRATION.<label>.ots. upgrade-stamps: once Bitcoin has confirmed them, adds the
@@ -52,6 +53,8 @@ on:
         description: "stamp: the proof's label, e.g. amendment-2"
         type: string
         default: ""
+  schedule:
+    - cron: "30 14 * * 6" # Saturdays: the yearly refit, once it is due (display-refit)
 
 permissions:
   contents: read
@@ -281,7 +284,7 @@ jobs:
           exit 1
 
   display-refit:
-    if: inputs.step == 'display-refit'
+    if: inputs.step == 'display-refit' || github.event_name == 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 120
     permissions:
@@ -290,14 +293,6 @@ jobs:
       NVTRACK_DATA_DIR: data
       PYTHONUNBUFFERED: "1"
     steps:
-      - name: Check the FRED key
-        env:
-          NVTRACK_FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
-        run: |
-          if [[ ! "$NVTRACK_FRED_API_KEY" =~ ^[0-9a-z]{32}$ ]]; then
-            echo "::error::The repository secret FRED_API_KEY is missing or is not a FRED API key."
-            exit 1
-          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -308,14 +303,34 @@ jobs:
         run: |
           pip install -r requirements-lock.txt
           pip install -e . --no-deps
+      - name: Is the refit due?
+        id: due
+        run: |
+          due=$(python -m nvtrack.live.model --due)
+          echo "due=${due}" >> "$GITHUB_OUTPUT"
+          if [ "$due" != "true" ]; then
+            echo "::notice::The drawdown model's next refit isn't due yet: nothing to do."
+          fi
+      - name: Check the FRED key
+        if: steps.due.outputs.due == 'true'
+        env:
+          NVTRACK_FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+        run: |
+          if [[ ! "$NVTRACK_FRED_API_KEY" =~ ^[0-9a-z]{32}$ ]]; then
+            echo "::error::The repository secret FRED_API_KEY is missing or is not a FRED API key."
+            exit 1
+          fi
       # U1, NVDA and FRED only: the refit never reads U4
       - name: Download the data
+        if: steps.due.outputs.due == 'true'
         env:
           NVTRACK_FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
         run: python -m nvtrack.ingest french fred prices
       - name: Refit the display model
+        if: steps.due.outputs.due == 'true'
         run: python -m nvtrack.live.model
       - name: Commit the parameters
+        if: steps.due.outputs.due == 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"

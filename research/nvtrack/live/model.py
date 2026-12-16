@@ -11,7 +11,8 @@ model was validated on 49 US industries and three regions, never on NVDA alone.
   give the very forecasts the walk-forward made. It runs once, on the holdout run's data.
 * ``python -m nvtrack.live.model`` (no ``--verify``) is the yearly refit of §10: when the
   walk-forward schedule says the next refit starts, it fits on every row whose label had ended
-  by then, from freshly downloaded data.
+  by then, from freshly downloaded data. With ``--due`` it only prints whether that refit is
+  due, which the research workflow checks each Saturday.
 * :class:`DisplayModel` gives the daily job NVDA's probability at a weekly decision, from
   Yahoo's adjusted closes, with the research code's own features and standardising.
 """
@@ -363,8 +364,17 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="the one-time export: reproduce the holdout run first (needs its data)",
     )
     parser.add_argument("--workers", type=int, default=None, help="parallel fitting processes")
+    parser.add_argument(
+        "--due",
+        action="store_true",
+        help="only print whether the yearly refit is due (true or false), reading no data",
+    )
     args = parser.parse_args(argv)
     out = Path(args.out)
+    if args.due:
+        due = to_date(pd.Timestamp.now(tz="UTC")) >= DisplayModel.load(out).next_refit
+        print("true" if due else "false")
+        return 0
     if args.verify:  # before reading any data
         if out.exists():
             raise ModelRefused(f"{out} exists: the one-time export has run")

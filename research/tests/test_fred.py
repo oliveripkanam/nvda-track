@@ -8,7 +8,7 @@ from responses import matchers
 
 from nvtrack import config
 from nvtrack.connectors import fred
-from nvtrack.http import HttpClient
+from nvtrack.http import MASK, HttpClient
 from nvtrack.pit import PointInTimeError
 
 CSV = """observation_date,VIXCLS
@@ -201,7 +201,7 @@ def test_connection_errors_never_show_the_key():
     with pytest.raises(fred.FredError) as caught:
         fred.FredClient(Unreachable(), api_key=KEY).fetch("VIXCLS")
     assert KEY not in str(caught.value)
-    assert f"api_key={fred.MASK}" in str(caught.value)
+    assert f"api_key={MASK}" in str(caught.value)
 
 
 def test_urllib3_warnings_never_show_the_key(caplog):
@@ -216,7 +216,7 @@ def test_urllib3_warnings_never_show_the_key(caplog):
         )
     assert len(caplog.records) == 2
     assert KEY not in caplog.text
-    assert caplog.text.count(f"api_key={fred.MASK}") == 2
+    assert caplog.text.count(f"api_key={MASK}") == 2
 
 
 def test_the_key_comes_from_the_environment(monkeypatch):

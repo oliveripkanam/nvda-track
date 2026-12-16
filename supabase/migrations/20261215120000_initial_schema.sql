@@ -93,12 +93,12 @@ create policy settings_own on public.settings for all to authenticated
 
 -- --- what the daily job publishes (personal use only: members can read it) ---------------
 
+-- NVDA's closes as traded that day: the site divides each by the ratios of the splits after it
 create table public.prices (
   session date primary key,
-  close_usd numeric not null check (close_usd > 0), -- NVDA, adjusted for splits
-  adjclose_usd numeric not null check (adjclose_usd > 0), -- and for dividends
+  close_usd numeric not null check (close_usd > 0),
   usd_per_gbp numeric check (usd_per_gbp > 0), -- FRED DEXUSUK, noon in New York
-  sources text[] not null, -- the sources whose closes agreed
+  sources text[] not null check (cardinality(sources) >= 2), -- the sources whose closes agreed
   published_at timestamptz not null default now()
 );
 
@@ -219,14 +219,19 @@ $$;
 
 -- --- alerts sent to your phone: append-only ----------------------------------------------
 
+-- Each alert has a key, such as rule:<lot>:<rule>:<session>. The daily job tries again on its
+-- next run until one attempt is delivered, and logs a failed attempt only once per key.
 create table public.alerts (
   id bigint generated always as identity primary key,
   sent_at timestamptz not null default now(),
-  kind text not null check (kind in ('rule', 'decision', 'review', 'data', 'error')),
+  kind text not null check (kind in ('rule', 'weekly', 'event', 'data', 'error')),
+  key text not null check (char_length(key) between 1 and 200),
   lot_id bigint, -- no foreign key: deleting a lot must not touch the log
   message text not null check (char_length(message) <= 4096),
   delivered boolean not null
 );
+create unique index alerts_delivered_once on public.alerts (key) where delivered;
+create index alerts_sent_at on public.alerts (sent_at);
 create trigger alerts_append_only before update or delete on public.alerts
   for each row execute function private.refuse_change();
 create trigger alerts_no_truncate before truncate on public.alerts

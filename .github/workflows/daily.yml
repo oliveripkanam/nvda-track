@@ -1,0 +1,153 @@
+name: daily
+
+# The daily job (research/nvtrack/live/daily.py), on GitHub's servers twice each evening, at
+# about 17:47 and 20:17 New York time in winter and an hour later in summer (cron runs in UTC).
+# The first run comes after Tiingo's prices (17:30), the second after its corrections (until
+# 20:00). The job publishes NVDA's checked closes to the website's database, checks your rules,
+# records each week's forecast in the ledger and sends alerts to your phone. A second run finds
+# everything done and sends nothing new.
+#
+# Repository secrets it reads (README, "Daily job"); until the Supabase ones exist it does
+# nothing:
+#   SUPABASE_URL, SUPABASE_SECRET_KEY        the website's database
+#   TIINGO_TOKEN, ALPACA_KEY_ID and          price sources besides Yahoo: at least one of the two
+#   ALPACA_SECRET_KEY
+#   TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID     alerts to your phone (optional)
+#   HEALTHCHECK_URL                          a healthchecks.io check that emails you if the job
+#                                            stops running (optional)
+#   FRED_API_KEY                             the pound's exchange rate (optional)
+#
+# Started by hand, it can run without writing or sending anything, or publish a big move that
+# looks like an unrecorded split, once you have checked that it is real:
+#
+#   gh workflow run daily.yml -f dry_run=true
+#   gh workflow run daily.yml -f accept_move=2026-12-14
+#
+# After a run it commits the ledger's anchor (the chain's length and last hash) to the ledger
+# branch. It also keeps this workflow's and the research workflow's schedules enabled: GitHub
+# turns schedules off in a public repository after 60 days without activity.
+
+on:
+  schedule:
+    - cron: "47 22 * * *"
+    - cron: "17 1 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Read and decide, but write and send nothing
+        type: boolean
+        default: false
+      accept_move:
+        description: "Sessions whose big move to publish anyway: YYYY-MM-DD, space-separated"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write # the ledger branch's anchor
+      actions: write # keeps the schedules enabled
+    env:
+      CONFIGURED: ${{ secrets.SUPABASE_URL != '' && secrets.SUPABASE_SECRET_KEY != '' }}
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - name: Not set up yet
+        if: env.CONFIGURED != 'true'
+        run: echo "::notice::The Supabase secrets aren't set, so there is nowhere to publish yet."
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.CONFIGURED == 'true'
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: env.CONFIGURED == 'true'
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements-lock.txt
+      - name: Install
+        if: env.CONFIGURED == 'true'
+        run: |
+          pip install -r requirements-lock.txt
+          pip install -e . --no-deps
+      - name: Fetch the ledger's anchor
+        if: env.CONFIGURED == 'true'
+        run: |
+          if git ls-remote --exit-code --heads origin ledger > /dev/null; then
+            git fetch --depth=1 origin ledger
+            git show FETCH_HEAD:anchor.json > "$RUNNER_TEMP/anchor.json"
+          else
+            : > "$RUNNER_TEMP/anchor.json"
+          fi
+      - name: Run the daily job
+        if: env.CONFIGURED == 'true'
+        env:
+          NVTRACK_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          NVTRACK_SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          NVTRACK_TIINGO_TOKEN: ${{ secrets.TIINGO_TOKEN }}
+          NVTRACK_ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
+          NVTRACK_ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+          NVTRACK_TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          NVTRACK_TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          NVTRACK_HEALTHCHECK_URL: ${{ secrets.HEALTHCHECK_URL }}
+          NVTRACK_FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+          DRY_RUN: ${{ inputs.dry_run && 'true' || 'false' }}
+          ACCEPT_MOVE: ${{ inputs.accept_move }}
+        run: |
+          args=(--anchor "$RUNNER_TEMP/anchor.json")
+          if [ "$DRY_RUN" = "true" ]; then
+            args+=(--dry-run)
+          fi
+          for day in $ACCEPT_MOVE; do
+            if [[ ! "$day" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then
+              echo "::error::accept_move takes dates like 2026-12-14, separated by spaces."
+              exit 1
+            fi
+            args+=(--accept-move "$day")
+          done
+          python -m nvtrack.live.daily "${args[@]}"
+      - name: Anchor the ledger
+        if: env.CONFIGURED == 'true' && !inputs.dry_run
+        run: |
+          anchor="$RUNNER_TEMP/anchor.json"
+          if [ ! -s "$anchor" ]; then
+            exit 0
+          fi
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          tree="$RUNNER_TEMP/ledger"
+          if git ls-remote --exit-code --heads origin ledger > /dev/null; then
+            git fetch --depth=1 origin ledger
+            git worktree add --detach "$tree" FETCH_HEAD
+          else
+            git worktree add --detach "$tree"
+            git -C "$tree" checkout -q --orphan ledger
+            git -C "$tree" rm -rfq .
+          fi
+          cp "$anchor" "$tree/anchor.json"
+          git -C "$tree" add anchor.json
+          if git -C "$tree" diff --cached --quiet; then
+            echo "The ledger's anchor hasn't changed."
+            exit 0
+          fi
+          entries=$(jq -r .entries "$anchor")
+          git -C "$tree" commit -q \
+            -m "Anchor the ledger at ${entries} entries" \
+            -m "Written by the daily workflow, run ${GITHUB_RUN_ID}." \
+            -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+          git -C "$tree" push -q origin HEAD:refs/heads/ledger
+      - name: Keep the schedules enabled
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for workflow in daily.yml research.yml; do
+            gh api --method PUT "repos/${GITHUB_REPOSITORY}/actions/workflows/${workflow}/enable" \
+              --silent || echo "::warning::Couldn't keep ${workflow}'s schedule enabled."
+          done

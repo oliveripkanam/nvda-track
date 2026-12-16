@@ -1,5 +1,6 @@
 import dataclasses
 import json
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -204,3 +205,13 @@ def test_the_one_time_export_refuses_to_run_twice(tmp_path):
     out.write_text("{}", encoding="utf-8")
     with pytest.raises(lm.ModelRefused, match="has run"):
         lm.main(["--verify", "--out", str(out)])
+
+
+@pytest.mark.parametrize(("next_refit", "due"), [("2000-01-07", "true"), ("2099-01-02", "false")])
+def test_the_refit_is_due_from_its_first_decision(tmp_path, capsys, next_refit, due):
+    saved = Path(__file__).resolve().parents[2] / "docs" / "results" / "display_model.json"
+    out = tmp_path / "display_model.json"
+    data = {**json.loads(saved.read_text(encoding="utf-8")), "next_refit": next_refit}
+    out.write_text(json.dumps(data), encoding="utf-8")
+    assert lm.main(["--due", "--out", str(out)]) == 0
+    assert capsys.readouterr().out == f"{due}\n"
