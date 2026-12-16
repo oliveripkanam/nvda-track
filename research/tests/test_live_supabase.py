@@ -6,7 +6,7 @@ import responses
 from responses import matchers
 
 from nvtrack.http import MASK, HttpClient
-from nvtrack.live.supabase import PAGE, Supabase, SupabaseError
+from nvtrack.live.supabase import PAGE, USER_AGENT, Supabase, SupabaseError
 
 URL = "http://127.0.0.1:54321"
 REST = f"{URL}/rest/v1"
@@ -68,6 +68,19 @@ def test_a_local_stack_s_jwt_also_goes_in_the_authorization_header():
         match=[matchers.header_matcher({"apikey": JWT, "Authorization": f"Bearer {JWT}"})],
     )
     assert db(JWT).select("splits", ["ex_date", "ratio"], order="ex_date.asc") == []
+
+
+@responses.activate
+def test_the_job_doesn_t_look_like_a_browser_which_supabase_refuses_a_secret_key():
+    # every browser's User-Agent starts with "Mozilla/", and a local stack doesn't check
+    responses.get(
+        f"{REST}/status",
+        json=[],
+        headers={"Content-Range": "*/0"},
+        match=[matchers.header_matcher({"apikey": KEY, "User-Agent": USER_AGENT})],
+    )
+    assert Supabase(URL, KEY).select("status", ["id"], order="id.asc") == []
+    assert "mozilla" not in USER_AGENT.lower()
 
 
 @pytest.mark.parametrize(

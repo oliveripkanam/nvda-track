@@ -8,6 +8,11 @@ an error or a log record.
 Errors give PostgREST's code and message, never its ``details`` or ``hint``, which quote the
 row that failed. The message is left out too for data errors (class 22), which can quote a
 value.
+
+Supabase refuses a secret key sent with a browser's User-Agent ("Forbidden use of secret API
+key in browser", HTTP 401), and every browser's starts with "Mozilla/". So the job doesn't send
+the one it gives public sites (:func:`nvtrack.config.user_agent`). A local stack doesn't check
+this, so only the unit tests would notice.
 """
 
 from __future__ import annotations
@@ -18,10 +23,10 @@ from typing import Any
 
 import requests
 
-from nvtrack.config import user_agent
 from nvtrack.http import HttpClient, mask, mask_in_logs
 
 PAGE = 1000  # rows per request: Supabase's default largest response
+USER_AGENT = "nvda-track/0.1 (daily job)"  # not a browser's: see above
 _RANGE = re.compile(r"(\*|\d+-\d+)/(\d+)")
 
 
@@ -42,7 +47,7 @@ class Supabase:
         self._headers = {"apikey": key}
         if key.startswith("eyJ"):  # a JWT, as a local stack's service-role key is
             self._headers["Authorization"] = f"Bearer {key}"
-        self.http = http or HttpClient(user_agent(), timeout=60.0)
+        self.http = http or HttpClient(USER_AGENT, timeout=60.0)
         mask_in_logs(key)
 
     def _request(
