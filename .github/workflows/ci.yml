@@ -26,14 +26,19 @@ jobs:
           cache: pip
           cache-dependency-path: requirements-lock.txt
       - name: Install
+        id: install
         run: |
           pip install -r requirements-lock.txt
           pip install -e . --no-deps
+      # once the install works, every check runs, so one run reports every problem
       - name: Lint
-        run: |
-          ruff check .
-          ruff format --check .
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: ruff check .
+      - name: Format (shows the changes it wants)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: ruff format --diff .
       - name: Test (offline; live checks run with `pytest -m live`)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pytest
 
   # the website's database (supabase/): a local copy with the migrations, and its pgTAP tests

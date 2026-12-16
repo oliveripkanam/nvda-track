@@ -133,7 +133,7 @@ class FakeDB:
             entries, head = entries + 1, entry["hash"]
         return [{"entries": entries, "intact": intact, "head": head}]
 
-    def keys(self) -> list[str]:
+    def alert_keys(self) -> list[str]:
         return [a["key"] for a in self.tables["alerts"]]
 
 
@@ -290,7 +290,7 @@ def test_an_evening_then_a_quiet_second_run_then_the_next_week(job):
         "ledger: 1 entries, chain intact",
     ]
     db = job.db
-    assert db.keys() == ["rule:1:take_profit:2026-12-15", "weekly:2026-12-11"]
+    assert db.alert_keys() == ["rule:1:take_profit:2026-12-15", "weekly:2026-12-11"]
     assert all(a["delivered"] for a in db.tables["alerts"])
     assert job.telegram.sent[0].startswith(
         "NVDA: the take-profit level on your lot 1 was crossed at the close on Tue 15 Dec 2026."
@@ -334,7 +334,7 @@ def test_an_evening_then_a_quiet_second_run_then_the_next_week(job):
     db.tables["lots"][0]["sold_on"] = "2026-12-16"  # sold: its rules are no longer checked
     week = job.run(NEXT_WEEK)
     assert week[3] == "5 closes and 0 splits to write, 1 ledger entries, 1 alerts considered"
-    assert db.keys()[2:] == ["weekly:2026-12-18"]
+    assert db.alert_keys()[2:] == ["weekly:2026-12-18"]
     assert [e["decided_on"] for e in db.tables["ledger"]] == ["2026-12-11", "2026-12-18"]
     assert json.loads(job.anchor.read_text(encoding="utf-8"))["entries"] == 2
     assert db.tables["status"][0]["as_of"] == "2026-12-22"
@@ -370,9 +370,9 @@ def test_a_source_that_fails_twice_in_a_row_raises_an_alert(job):
     tiingo = job.db.tables["status"][0]["summary"]["sources"]["tiingo"]
     assert tiingo == {"ok": False, "failures": 1, "error": "RuntimeError: Tiingo is down"}
     assert job.db.tables["prices"][-1]["sources"] == ["yahoo", "alpaca"]
-    assert not [k for k in job.db.keys() if k.startswith("data:")]
+    assert not [k for k in job.db.alert_keys() if k.startswith("data:")]
     job.run(LATER, failing={"tiingo"})
-    assert "data:source:tiingo:2026-12-15" in job.db.keys()
+    assert "data:source:tiingo:2026-12-15" in job.db.alert_keys()
     job.run(LATER + pd.Timedelta(hours=1))
     sources = job.db.tables["status"][0]["summary"]["sources"]
     assert sources["tiingo"] == {"ok": True, "failures": 0}
@@ -381,7 +381,7 @@ def test_a_source_that_fails_twice_in_a_row_raises_an_alert(job):
 def test_without_yahoo_the_closes_go_on_and_the_forecast_waits(job):
     lines = job.run(failing={"yahoo"})
     assert lines[0] == "as of 2026-12-15" and "yahoo failed" in lines[2]
-    assert job.db.keys() == ["rule:1:take_profit:2026-12-15"]
+    assert job.db.alert_keys() == ["rule:1:take_profit:2026-12-15"]
     assert job.db.tables["ledger"] == [] and job.db.tables["splits"] == []
     assert job.db.tables["prices"][-1]["sources"] == ["tiingo", "alpaca"]
 
@@ -389,7 +389,7 @@ def test_without_yahoo_the_closes_go_on_and_the_forecast_waits(job):
 def test_a_model_that_doesn_t_reproduce_its_forecasts_is_withheld(job, tmp_path):
     job.model = write_model(tmp_path / "shifted.json", shift=1e-3)
     job.run()
-    assert job.db.keys() == ["rule:1:take_profit:2026-12-15", "error:model-check:2026-12-15"]
+    assert job.db.alert_keys() == ["rule:1:take_profit:2026-12-15", "error:model-check:2026-12-15"]
     assert job.db.tables["ledger"] == []
     message = job.db.tables["alerts"][1]["message"]
     assert message.startswith("The drawdown forecast is withheld: today's data give NVDA")
@@ -399,7 +399,7 @@ def test_a_late_refit_is_reported_and_only_its_weeks_are_forecast(job, tmp_path)
     job.model = write_model(tmp_path / "old.json", next_refit="2026-12-04")
     job.run()
     expected = ["rule:1:take_profit:2026-12-15", "weekly:2026-11-27", "data:refit-due:2026-12-04"]
-    assert job.db.keys() == expected
+    assert job.db.alert_keys() == expected
     assert [e["decided_on"] for e in job.db.tables["ledger"]] == ["2026-11-27"]
     assert job.db.tables["status"][0]["summary"]["model"]["refit_due"] is True
 
