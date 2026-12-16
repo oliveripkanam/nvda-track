@@ -320,6 +320,7 @@ Full report in `docs/baselines.md` (rerun with `python -m nvtrack.baseline_repor
 - **Security, public repo:**
   - secrets only in GitHub Actions secrets;
   - secret scanning and push protection on;
+  - Dependabot alerts and CodeQL code scanning (Python, TypeScript, workflows) on;
   - force pushes and deletion of `main` and `ledger` blocked by a ruleset;
   - workflows from outside contributors' pull requests run only once approved;
   - third-party actions pinned to commit SHAs;
