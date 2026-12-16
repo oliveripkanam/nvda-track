@@ -34,9 +34,10 @@ include = ["nvtrack*"]
 [tool.pytest.ini_options]
 testpaths = ["research/tests"]
 pythonpath = ["research"]
-addopts = "-ra --strict-markers -m 'not live'"
+addopts = "-ra --strict-markers -m 'not live and not database'"
 markers = [
     "live: calls real external data sources (opt-in: pytest -m live)",
+    "database: the daily job against a local Supabase, which CI starts (opt-in: pytest -m database)",
     "slow: synthetic calibration runs, some seconds each (skip with -m 'not live and not slow')",
 ]
 

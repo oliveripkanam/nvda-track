@@ -91,6 +91,7 @@ pip install -e . --no-deps
 pytest                            # offline tests (about a minute)
 pytest -m "not live and not slow" # the same without the synthetic calibration runs
 pytest -m live                    # checks the real data sources are reachable and unchanged
+pytest -m database                # the daily job against a local Supabase, as CI runs it
 ```
 
 To regenerate the calibration report (about 10 minutes):

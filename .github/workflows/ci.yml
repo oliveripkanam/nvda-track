@@ -41,10 +41,14 @@ jobs:
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pytest
 
-  # the website's database (supabase/): a local copy with the migrations, and its pgTAP tests
+  # the website's database (supabase/): a local copy with the migrations and its pgTAP tests,
+  # then the daily job run against it through the REST API, with a secret key as in production
   database:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash # with pipefail, so a failure inside a pipe fails the step
     env:
       SUPABASE_TELEMETRY_DISABLED: "1"
       DO_NOT_TRACK: "1"
@@ -55,13 +59,42 @@ jobs:
       - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
         with:
           version: 3.6.0
-      - name: Start the database with the migrations (Postgres and Auth only)
+      - name: Start the database with the migrations, Auth and the API
+        id: database
         run: |
           supabase init < /dev/null
-          supabase start -x logflare,vector,kong,mailpit,realtime,postgrest \
-            -x storage-api,imgproxy,edge-runtime,postgres-meta,studio,supavisor < /dev/null
+          supabase start -x logflare,vector,mailpit,realtime,storage-api,imgproxy \
+            -x edge-runtime,postgres-meta,studio,supavisor < /dev/null
+          supabase status -o json > "$RUNNER_TEMP/supabase.json"
+          jq -e '.API_URL and .DB_URL' "$RUNNER_TEMP/supabase.json" > /dev/null
       - name: Test the privileges, row-level security and the ledger
+        if: ${{ !cancelled() && steps.database.outcome == 'success' }}
         run: supabase test db
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: ${{ !cancelled() && steps.database.outcome == 'success' }}
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements-lock.txt
+      - name: Install
+        id: install
+        if: ${{ !cancelled() && steps.database.outcome == 'success' }}
+        run: |
+          pip install -r requirements-lock.txt
+          pip install -e . --no-deps
+      - name: The daily job against the database (made-up data)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          status="$RUNNER_TEMP/supabase.json"
+          url=$(jq -er .API_URL "$status")
+          key=$(jq -er 'if (.SECRET_KEY // "") != "" then .SECRET_KEY else .SERVICE_ROLE_KEY end' "$status")
+          db=$(jq -er .DB_URL "$status")
+          case "$key" in
+            sb_secret_*) echo "with a secret key, as in production" ;;
+            *) echo "with the local service-role token" ;;
+          esac
+          NVTRACK_TEST_SUPABASE_URL="$url" NVTRACK_TEST_SUPABASE_SECRET_KEY="$key" \
+            NVTRACK_TEST_DB_URL="$db" pytest -m database
 
   # the website (web/): its types and unit tests, then the built site on a phone-sized browser,
   # against a local copy of the database holding made-up data (web/e2e/seed.sql)

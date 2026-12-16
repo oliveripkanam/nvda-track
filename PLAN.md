@@ -316,6 +316,7 @@ Full report in `docs/baselines.md` (rerun with `python -m nvtrack.baseline_repor
   2. ledger commits add repository activity once a week;
   3. healthchecks.io alerts if a run fails, or if no successful run lands within 26 hours (a period of 1 day plus 2 hours' grace).
 - **Public logs** show counts and statuses only: never lots, alerts, P&L or prices.
+- **Tests.** CI runs the job on made-up prices against an in-memory stand-in for the database, and the same evening, quiet second run and next week against a local copy of the real one (Supabase CLI), through its REST API with a secret key, so the migration's privileges, triggers and checks apply as in production.
 - **Security, public repo:**
   - secrets only in GitHub Actions secrets;
   - secret scanning and push protection on;
