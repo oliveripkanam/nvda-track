@@ -545,3 +545,38 @@ def test_a_failed_start_says_why_without_quoting_secrets(env, monkeypatch, capsy
 def test_the_time_given_needs_its_offset(env):
     with pytest.raises(SystemExit):
         daily.main(["--dry-run", "--now", "2026-12-15T23:30"])
+
+
+def test_a_test_alert_sends_one_message_and_nothing_else(env, monkeypatch, capsys):
+    env(config.ENV_TELEGRAM_BOT_TOKEN, config.ENV_TELEGRAM_CHAT_ID, config.ENV_HEALTHCHECK_URL)
+    telegram = FakeTelegram()
+    made = []
+
+    def make(token: str, chat: str) -> FakeTelegram:
+        made.append((token, chat))
+        return telegram
+
+    monkeypatch.setattr(daily, "Telegram", make)
+    monkeypatch.setattr(daily, "Heartbeat", None)  # a ping would say the job had run
+    assert daily.main(["--test-alert"]) == 0
+    assert made == [(ENV[config.ENV_TELEGRAM_BOT_TOKEN], "987654321")]
+    assert telegram.sent == [daily.TEST_ALERT]
+    assert capsys.readouterr().out == "The test alert was sent: it should be on your phone.\n"
+
+
+def test_a_test_alert_says_why_it_was_not_sent(env, monkeypatch, capsys):
+    env(config.ENV_TELEGRAM_BOT_TOKEN, config.ENV_TELEGRAM_CHAT_ID)
+    monkeypatch.setattr(daily, "Telegram", lambda token, chat: FakeTelegram(ok=False))
+    assert daily.main(["--test-alert"]) == 1
+    assert capsys.readouterr().err == "The test alert wasn't sent: HTTP 502\n"
+
+
+def test_a_test_alert_needs_both_telegram_settings_without_quoting_them(env, monkeypatch, capsys):
+    env(config.ENV_TELEGRAM_CHAT_ID)
+    assert daily.main(["--test-alert"]) == 1
+    assert "set NVTRACK_TELEGRAM_BOT_TOKEN and NVTRACK_TELEGRAM_CHAT_ID." in capsys.readouterr().err
+    monkeypatch.setenv(config.ENV_TELEGRAM_BOT_TOKEN, "bot" + ENV[config.ENV_TELEGRAM_BOT_TOKEN])
+    assert daily.main(["--test-alert"]) == 1
+    err = capsys.readouterr().err
+    assert "ConfigError: NVTRACK_TELEGRAM_BOT_TOKEN doesn't look right" in err
+    assert ENV[config.ENV_TELEGRAM_BOT_TOKEN] not in err

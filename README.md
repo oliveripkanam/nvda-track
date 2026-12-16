@@ -199,7 +199,9 @@ exist, the workflow does nothing.
 6. **Try it** without writing or sending anything: on GitHub, Actions, daily, Run workflow,
    with "Read and decide" ticked (or `gh workflow run daily.yml -f dry_run=true`). Then run
    it again unticked, or wait for the evening's run. The first real run publishes NVDA's
-   whole history.
+   whole history. If you set up Telegram, also run it once with "Only send a test alert"
+   ticked (or `gh workflow run daily.yml -f test_alert=true`): a message should reach your
+   phone within a few minutes, and if it doesn't, the run's log says why.
 
 The job checks each secret's format before it uses it, and an error names the setting
 without showing its value.

@@ -133,7 +133,7 @@ The price feeds are licensed for personal/internal use. Therefore:
 | Website hosting | **GitHub Pages** (decided) | Free for a public repo, no credit meter. 1 GB site limit, ~100 GB/month soft bandwidth [docs]. Needs the repo to be public: it was made public on 2026-12-16, and Pages set to publish from GitHub Actions [live] |
 | Hosting alternative (rejected) | Netlify Free | 300 credits/month, **15 credits per production deploy** [live]: at most ~20 deploys a month, then the site stops until the next cycle |
 | Auth + database | **Supabase Free** | 500 MB DB; 5 GB egress; **paused after a week of low activity**, which the daily job prevents [live]. Use the new `sb_publishable_…` / `sb_secret_…` keys; legacy anon/service_role keys are being retired [docs]. New tables are **not exposed to the API without explicit GRANTs** [docs] |
-| Alerts | **Telegram bot** (free Bot API) | Instant phone notifications |
+| Alerts | **Telegram bot** (free Bot API) | Instant phone notifications. The daily workflow can send a test alert on demand, to check the setup |
 | Dead-man's switch | **healthchecks.io** Hobbyist ($0: 20 jobs, 100 log entries each [live]) | Alerts you when the daily job *didn't* run, which GitHub won't tell you. Telegram integration [3rd-party] |
 | Research runs | **GitHub Actions** (`research` workflow, started by hand), not your PC (decision 7) | Free: unlimited standard runners now the repo is public (2,000 minutes a month while it was private) [docs]. A job may run up to 6 hours [docs] |
 | Local editing | Your PC: Python 3.13.3 and git present [live]; pandas 3.x (copy-on-write, new string dtype) [docs] | Node.js not installed (free; only needed for local site previews, since CI can build it) |

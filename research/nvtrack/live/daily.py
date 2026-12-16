@@ -14,6 +14,7 @@ Every step can run again: a second run in a day finds everything done and sends 
 The public log shows counts and statuses only, never your lots, your alerts or the prices.
 
     python -m nvtrack.live.daily [--dry-run] [--now TIME] [--accept-move DATE] [--anchor FILE]
+    python -m nvtrack.live.daily --test-alert   # only a test message to your Telegram chat
 """
 
 from __future__ import annotations
@@ -579,6 +580,30 @@ def public(error: BaseException) -> str:
     return type(error).__name__
 
 
+TEST_ALERT = "NVDA tracker: a test alert. The daily job's alerts will reach you here."
+
+
+def send_test_alert() -> int:
+    """Send one message to your Telegram chat and do nothing else: no prices, no database and
+    no heartbeat, which would tell healthchecks.io that the job had run."""
+    names = f"{config.ENV_TELEGRAM_BOT_TOKEN} and {config.ENV_TELEGRAM_CHAT_ID}"
+    try:
+        token = setting(config.ENV_TELEGRAM_BOT_TOKEN)
+        chat = setting(config.ENV_TELEGRAM_CHAT_ID)
+    except ConfigError as error:
+        print(f"The test alert wasn't sent: {public(error)}", file=sys.stderr)
+        return 1
+    if not (token and chat):
+        print(f"The test alert wasn't sent: set {names}.", file=sys.stderr)
+        return 1
+    sent, why = Telegram(token, chat).send(TEST_ALERT)
+    if not sent:
+        print(f"The test alert wasn't sent: {why}", file=sys.stderr)
+        return 1
+    print("The test alert was sent: it should be on your phone.")
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--dry-run", action="store_true", help="read and decide, but write nothing")
@@ -592,7 +617,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="publish this session's big move even though a split would explain it",
     )
     parser.add_argument("--anchor", type=Path, default=None, help="the ledger anchor's file")
+    parser.add_argument(
+        "--test-alert",
+        action="store_true",
+        help="only send a test message to your Telegram chat, to check that alerts reach you",
+    )
     args = parser.parse_args(argv)
+    if args.test_alert:
+        return send_test_alert()
     now = args.now if args.now is not None else pd.Timestamp.now(tz="UTC")
 
     try:
