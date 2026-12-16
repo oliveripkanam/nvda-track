@@ -115,10 +115,10 @@ def test_a_trailing_stop_no_close_has_raised_counts_from_the_buy_price():
     found = rules.crossings([late], VALUES, NO_SPLITS, DAYS)
     assert keys(found) == [key("trailing_stop", 12, lot_id=2)]
     assert found[0].text() == (
-        "NVDA: the trailing stop on your lot 2 was crossed at the close on Fri 04 Dec 2026.\n"
+        "NVDA: the trailing stop on your lot 2 was crossed at the close on Fri 4 Dec 2026.\n"
         "Close: $88.00. Trailing stop: $90.00, 10% below your buy price, which no close has "
         "beaten.\n"
-        "Lot 2: 2.5 shares bought 04 Dec 2026 at $100.00, ISA.\n"
+        "Lot 2: 2.5 shares bought 4 Dec 2026 at $100.00, ISA.\n"
         "This is your own rule, not a model signal."
     )
 
@@ -132,7 +132,7 @@ def test_a_split_changes_only_how_the_prices_are_shown():
     found = rules.crossings([lot()], traded, SPLIT, DAYS)
     assert keys(found) == keys(rules.crossings([lot()], VALUES, NO_SPLITS, DAYS))
     assert found[0].text() == (
-        "NVDA: the stop loss on your lot 1 was crossed at the close on Wed 02 Dec 2026.\n"
+        "NVDA: the stop loss on your lot 1 was crossed at the close on Wed 2 Dec 2026.\n"
         "Close: $44.50. Stop loss: $45.00, 10% below your buy price.\n"
         "Lot 1: 10 shares bought 17 Nov 2026 at $100.00, taxable account; after splits that's "
         "20 shares at $50.00.\n"
@@ -203,9 +203,10 @@ def test_a_fall_from_the_year_s_high_is_reported_once_in_21_sessions():
         f"event:fall-20:{days[200]:%Y-%m-%d}",
         f"event:fall-20:{days[236]:%Y-%m-%d}",
     ]
+    assert days[200] == pd.Timestamp("2026-10-20")  # 39 sessions before 15 Dec, not counting 26 Nov
     assert found[0].text == (
         "NVDA closed 21.0% below its highest close of the past year on "
-        f"{days[200]:%a %d %b %Y}, past 20%. {rules.NOT_A_SIGNAL}"
+        f"Tue 20 Oct 2026, past 20%. {rules.NOT_A_SIGNAL}"
     )
     assert rules.events(closes, NO_SPLITS, days[236:237]) == found[1:]
     assert rules.events(closes, NO_SPLITS, [pd.Timestamp("2026-12-19")]) == []

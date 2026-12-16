@@ -158,6 +158,7 @@ export function forecastChart(points: readonly Point[], base: BaseRate | null): 
   const series = api.addSeries(LineSeries, {
     color: colours.line,
     lineWidth: 2,
+    priceLineVisible: false, // the scale still shows the latest; the only dotted line is the base rate
     priceFormat: { type: "custom", formatter: (x: number) => `${x.toFixed(0)}%`, minMove: 1 },
     autoscaleInfoProvider: (fitted: () => AutoscaleInfo | null): AutoscaleInfo | null => {
       const info = fitted();

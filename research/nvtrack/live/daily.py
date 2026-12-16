@@ -39,6 +39,7 @@ from nvtrack.connectors.french import FrenchClient
 from nvtrack.connectors.tiingo import TiingoClient, TiingoError
 from nvtrack.connectors.yahoo import YahooClient, YahooError
 from nvtrack.live import ledger, prices, risk, rules
+from nvtrack.live.days import written
 from nvtrack.live.ledger import LedgerBroken
 from nvtrack.live.model import MODEL_FILE, DisplayModel, ModelRefused, nyse_decisions
 from nvtrack.live.notify import Heartbeat, Telegram, fit
@@ -308,7 +309,7 @@ def weekly_text(
     forecast: risk.Forecast, at: risk.Risk | None, frequencies: Mapping[str, Any] | None
 ) -> str:
     lines = [
-        f"NVDA, the week to {forecast.decided_on:%a %d %b %Y}.",
+        f"NVDA, the week to {written(forecast.decided_on, weekday=True)}.",
         f"Chance of a fall of more than 20% from its peak within 13 weeks: "
         f"{forecast.probability:.0%}. The model passed its tests on 49 US industries and 3 "
         "regions; it wasn't tested on NVDA alone.",
@@ -323,7 +324,7 @@ def weekly_text(
     if at is not None:
         lines.append(
             f"Close ${at.close_usd:,.2f}, {abs(at.from_high):.1%} below the year's highest close "
-            f"(${at.high_usd:,.2f} on {at.high_on:%d %b %Y}). Volatility over 3 months: "
+            f"(${at.high_usd:,.2f} on {written(at.high_on)}). Volatility over 3 months: "
             f"{at.volatility:.0%} a year."
         )
     lines.append(rules.NOT_A_SIGNAL)
@@ -457,7 +458,7 @@ def run(
         notices.append(
             Notice(
                 f"data:refit-due:{model.next_refit:%Y-%m-%d}",
-                f"The drawdown model's yearly refit was due on {model.next_refit:%d %b %Y} and "
+                f"The drawdown model's yearly refit was due on {written(model.next_refit)} and "
                 "hasn't happened: forecasts for later weeks wait for it. The research "
                 "workflow's scheduled run does it.",
             )
@@ -539,9 +540,9 @@ def run(
     }
     if plan.stale:
         why = {**plan.missing, **plan.held}.get(plan.expected, "not published yet")
-        message = f"Waiting for the close on {plan.expected:%a %d %b %Y}: {why}."
+        message = f"Waiting for the close on {written(plan.expected, weekday=True)}: {why}."
     else:
-        message = f"Up to date with the close on {plan.expected:%a %d %b %Y}."
+        message = f"Up to date with the close on {written(plan.expected, weekday=True)}."
     status = {
         "id": 1,
         "as_of": f"{plan.as_of:%Y-%m-%d}" if plan.as_of is not None else None,

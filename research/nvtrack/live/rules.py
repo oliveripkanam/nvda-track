@@ -26,6 +26,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from nvtrack.live.days import written
 from nvtrack.live.prices import Notice, adjusted, splits_after
 from nvtrack.marketcal import session_close_utc, to_date
 
@@ -68,7 +69,7 @@ def _utc(value: Any) -> pd.Timestamp:
 
 
 def _day(t: pd.Timestamp) -> str:
-    return t.strftime("%a %d %b %Y")
+    return written(t, weekday=True)
 
 
 def _shares(x: float) -> str:
@@ -179,7 +180,7 @@ class Crossing:
                 "the highest close since you bought"
             )
         bought = (
-            f"Lot {lot.id}: {_shares(lot.shares)} shares bought {lot.bought_on:%d %b %Y} at "
+            f"Lot {lot.id}: {_shares(lot.shares)} shares bought {written(lot.bought_on)} at "
             f"${lot.price_usd:,.2f}, {ACCOUNTS.get(lot.account, lot.account)}"
         )
         if not math.isclose(factor, 1.0, rel_tol=1e-12):

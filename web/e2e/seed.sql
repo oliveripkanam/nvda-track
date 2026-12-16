@@ -66,7 +66,7 @@ insert into public.ledger (decided_on, config, model_version, inputs_sha256, det
 
 insert into public.alerts (kind, key, message, delivered) values (
   'weekly', 'weekly:2026-12-04',
-  E'NVDA, the week to Fri 04 Dec 2026.\nChance of a fall of more than 20% from its peak within '
+  E'NVDA, the week to Fri 4 Dec 2026.\nChance of a fall of more than 20% from its peak within '
   '13 weeks: 21%. (Made-up data for the test.)',
   true
 );

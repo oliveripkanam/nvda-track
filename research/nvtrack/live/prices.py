@@ -32,6 +32,7 @@ from dataclasses import dataclass, field
 import numpy as np
 import pandas as pd
 
+from nvtrack.live.days import written
 from nvtrack.marketcal import UNIT, nyse, price_available_at, to_date
 
 TICKER = "NVDA"
@@ -231,7 +232,7 @@ def split_like(move: float) -> bool:
 
 
 def _day(t: pd.Timestamp) -> str:
-    return t.strftime("%a %d %b %Y")
+    return written(t, weekday=True)
 
 
 def _names(sources: Iterable[str]) -> str:
